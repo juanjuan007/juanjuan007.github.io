@@ -35,7 +35,7 @@ $1 \leq N \leq 5\times 10^{5}$。
 
 分塊
 
-Time : $O(N sqrt(n) \log N)$
+Time : $O(N\sqrt{n} \log N)$
 
 但會 TLE。
 
