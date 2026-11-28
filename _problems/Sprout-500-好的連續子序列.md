@@ -35,7 +35,7 @@ $1 \leq N \leq 5\times 10^{5}$。
 
 分塊
 
-Time : $O(N\sqrt{n} \log N)$
+Time : $O(n\sqrt{n} \log n)$
 
 但會 TLE。
 
@@ -182,7 +182,7 @@ signed main(){
 
 觀察到每個值必定非負，直接維護區間最小值及出現次數即可。
 
-Time : $O(N \log N)$
+Time : $O(n \log n)$
 
 <br>
 
