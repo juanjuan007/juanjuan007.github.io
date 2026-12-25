@@ -5,6 +5,9 @@ collections:
   problems:
     output: true
     permalink: /problems/:title/
+  algorithms:
+    output: true
+    permalink: /algorithm/:title/
     
 markdown: kramdown
 kramdown:
