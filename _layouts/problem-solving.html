@@ -8,6 +8,13 @@ layout: default
   <h1>{{ page.title }}</h1>
   <hr>
 
+  {% assign source = page.source | default: "problems" %}
+  {% assign notes = site[source] %}
+
+  {% if notes.size == 0 %}
+  <p class="empty-note">筆記整理中，敬請期待。</p>
+  {% endif %}
+
   {% assign all_tags = "" | split: "," %}
 
   {% comment %}
@@ -16,7 +23,7 @@ layout: default
   LIST 不收
   {% endcomment %}
 
-  {% for prob in site.problems %}
+  {% for prob in notes %}
 
       {% if prob.tags contains "-1" %}
           {% continue %}
@@ -52,7 +59,7 @@ layout: default
 
           <ul class="clean-note-list">
 
-              {% for item in site.problems %}
+              {% for item in notes %}
 
                   {% if item.tags contains "-1" %}
                       {% continue %}
@@ -130,6 +137,10 @@ hr {
     list-style: none;
     padding: 0;
     margin: 0;
+}
+
+.empty-note {
+    color: #999;
 }
 
 .post-item {
