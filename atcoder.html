@@ -46,8 +46,8 @@ permalink: /problem-solving/atcoder/
 </div>
 
 {% comment %}
-有 ATCODER tag 的筆記會成為「題解」。題目由標題決定，例如「ATCODER - ABC - 222 (F)」，
-標題看不出來時才用內文的 AtCoder 題目連結。
+檔名是 Atcoder- 開頭，或有 Atcoder tag 的筆記會成為「題解」。
+題目由檔名決定，例如 Atcoder-ABC-222F.md；看不出來時依序改用標題、內文的 AtCoder 題目連結。
 {% endcomment %}
 <script>
 window.ATCODER_CONFIG = {
@@ -59,9 +59,12 @@ window.ATCODER_CONFIG = {
     {%- for note in all_notes -%}
       {%- assign tags = note.tags | join: "," | upcase | split: "," -%}
       {%- if tags contains "-1" -%}{%- continue -%}{%- endif -%}
-      {%- unless tags contains "ATCODER" -%}{%- continue -%}{%- endunless -%}
+      {%- assign file = note.path | split: "/" | last -%}
+      {%- assign prefix = file | slice: 0, 8 | upcase -%}
+      {%- unless prefix == "ATCODER-" or tags contains "ATCODER" -%}{%- continue -%}{%- endunless -%}
       {%- assign parts = note.content | split: "/tasks/" -%}
       {
+        file: {{ file | jsonify | replace: "</", "<\/" }},
         title: {{ note.title | jsonify | replace: "</", "<\/" }},
         url: {{ note.url | jsonify }},
         links: [

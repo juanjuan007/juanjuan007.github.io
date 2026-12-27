@@ -84,10 +84,10 @@
     });
   }
 
-  // 標題裡的 ABC / ARC / AGC、場次和題號，例如「ATCODER - ABC - 222 (F)」「ABC222F」；
-  // 一篇寫好幾題時題號可以連著寫，例如「ABC - 222 (ABCD)」
-  function problemsInTitle(title) {
-    const found = title.match(/(ABC|ARC|AGC)[\s\-_]*(\d{1,3})[\s\-_(（]*(Ex|[A-H](?:[\s,、\/&+]*[A-H])*)(?![a-z])/i);
+  // 檔名或標題裡的 ABC / ARC / AGC、場次和題號，例如「Atcoder-ABC-222F.md」「ATCODER - ABC - 222 (F)」；
+  // 一篇寫好幾題時題號可以連著寫，例如「Atcoder-ABC-222ABCD.md」
+  function problemsInName(name) {
+    const found = name.match(/(ABC|ARC|AGC)[\s\-_]*(\d{1,3})[\s\-_(（]*(Ex|[A-H](?:[\s,、\/&+]*[A-H])*)(?![a-z])/i);
     if (!found) return [];
     const contest = contests.get(found[1].toLowerCase() + found[2].padStart(3, '0'));
     if (!contest) return [];
@@ -97,8 +97,8 @@
 
   function buildNotes() {
     config.notes.forEach((note) => {
-      const byTitle = problemsInTitle(note.title);
-      const ids = byTitle.length ? byTitle : note.links.map((text) => text.match(/^\w*/)[0]);
+      const linked = note.links.map((text) => text.match(/^\w*/)[0]);
+      const ids = [problemsInName(note.file), problemsInName(note.title), linked].find((list) => list.length) || [];
       ids.forEach((id) => notes.set(id, note.url));
     });
   }
@@ -177,7 +177,7 @@
     block.appendChild(link(ATCODER + p.contest + '/tasks/' + p.id,
       (withIndex ? p.index + '. ' : '') + p.name,
       'diff-' + (difficulty === null ? 'none' : colorOf(difficulty))));
-    if (notes.has(p.id)) block.appendChild(link(notes.get(p.id), '題解', 'editorial'));
+    if (notes.has(p.id)) block.appendChild(link(notes.get(p.id), '(題解)', 'editorial'));
     return block;
   }
 
