@@ -228,16 +228,36 @@
     $('table').replaceChildren(...result.nodes);
     $('count').textContent =
       'AC ' + result.shown.filter((p) => isSolved(p.id)).length + ' / ' + result.shown.length + ' 題';
-    $('remove').hidden = tab.local === undefined;
+    $('sync').hidden = tab.local === undefined;
+    $('remove').hidden = !tab.items;
   }
 
   /* ---------- 自訂 contest ---------- */
 
+  // 送出後先存在這個瀏覽器，等 repo 更新、網站重新部署後就改用 repo 的版本
+  function pendingContests() {
+    const published = new Set(config.contests.map((c) => JSON.stringify([c.title, c.items])));
+    return readStorage(CUSTOM_KEY, []).filter((c) => !published.has(JSON.stringify([c.title, c.items])));
+  }
+
+  // 靜態網站不能直接寫入 repo，所以開一個填好內容的 GitHub issue，
+  // 由 .github/workflows/atcoder-contest-issue.yml 更新 _data/atcoder_contests.json
+  function openIssue(action, contest) {
+    const request = { action: action, title: contest.title, items: contest.items };
+    const title = '[AtCoder] ' + (action === 'add' ? '加入 ' : '移除 ') + contest.title;
+    const body = '直接按 Submit new issue 就好，更新完成後會自動關閉。\n\n```json\n' + JSON.stringify(request) + '\n```';
+    window.open('https://github.com/' + config.repo + '/issues/new?title=' + encodeURIComponent(title) +
+      '&body=' + encodeURIComponent(body), '_blank', 'noopener');
+    $('message').textContent = '請在打開的 GitHub 頁面按 Submit new issue，約一兩分鐘後所有裝置都會更新。';
+  }
+
   function buildTabs() {
+    const pending = pendingContests();
+    writeStorage(CUSTOM_KEY, pending);   // 已發布的不再留在瀏覽器，之後移除時才不會又出現
     tabs = [
       ...Object.keys(SERIES).map((key) => ({ key: key, title: key })),
-      ...(config.contests || []).map((c, i) => ({ key: 'repo-' + i, title: c.title, items: c.items })),
-      ...readStorage(CUSTOM_KEY, []).map((c, i) => (
+      ...config.contests.map((c, i) => ({ key: 'repo-' + i, title: c.title, items: c.items })),
+      ...pending.map((c, i) => (
         { key: 'local-' + i, title: c.title, items: c.items, local: i }))
     ];
   }
@@ -251,33 +271,39 @@
 
   function addContest(event) {
     event.preventDefault();
-    const title = $('add-title').value.trim();
-    const items = $('add-items').value.split(/\s+/).filter(Boolean).map(parseItem);
+    const title = $('add-title').value.trim().replace(/\s+/g, ' ');
+    const items = [...new Set($('add-items').value.split(/\s+/).filter(Boolean).map(parseItem))];
     const unknown = items.filter((id) => !contests.has(id) && !problems.has(id));
     if (!title || !items.length || unknown.length) {
-      $('add-message').textContent = unknown.length
+      $('message').textContent = unknown.length
         ? '找不到：' + unknown.join('、') : '請填名稱和至少一個比賽或題目';
       return;
     }
-    const saved = readStorage(CUSTOM_KEY, []);
-    saved.push({ title: title, items: items });
-    if (!writeStorage(CUSTOM_KEY, saved)) {
-      $('add-message').textContent = '這個瀏覽器不允許儲存，請改寫進 _data/atcoder.yml';
-      return;
-    }
+    const contest = { title: title, items: items };
+    const saved = pendingContests().filter((c) => c.title !== title);
+    saved.push(contest);
+    writeStorage(CUSTOM_KEY, saved);
     event.target.reset();
-    $('add-message').textContent = '已加入 ' + title;
+    openIssue('add', contest);
     buildTabs();
-    current = 'local-' + (saved.length - 1);
+    current = tabs[tabs.length - 1].key;
     renderTable();
+  }
+
+  function syncContest() {
+    openIssue('add', tabs.find((t) => t.key === current));
   }
 
   function removeContest() {
     const tab = tabs.find((t) => t.key === current);
-    const saved = readStorage(CUSTOM_KEY, []);
+    if (tab.local === undefined) {
+      openIssue('remove', tab);
+      return;
+    }
+    const saved = pendingContests();
     saved.splice(tab.local, 1);
     writeStorage(CUSTOM_KEY, saved);
-    $('add-message').textContent = '已移除 ' + tab.title;
+    $('message').textContent = '已移除 ' + tab.title;
     buildTabs();
     current = 'ABC';
     renderTable();
@@ -431,6 +457,7 @@
     $('status').textContent = historyFailed ? 'AC 紀錄更新失敗，目前顯示的可能不是最新的，請稍後重新整理。' : '';
     buildTabs();
     $('add-form').addEventListener('submit', addContest);
+    $('sync').addEventListener('click', syncContest);
     $('remove').addEventListener('click', removeContest);
     window.addEventListener('hashchange', route);
     route();

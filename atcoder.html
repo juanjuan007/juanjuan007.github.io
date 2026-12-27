@@ -29,13 +29,16 @@ permalink: /problem-solving/atcoder/
         <label for="add-items">比賽或題目的網址 / ID，一行一個</label>
         <textarea id="add-items" required rows="4" placeholder="https://atcoder.jp/contests/typical90&#10;abc185_f"></textarea>
         <button type="submit">加入</button>
-        <p class="note" id="add-message" role="status"></p>
-        <p class="note">在這裡加入的只會存在這個瀏覽器。想讓所有裝置都看得到，請寫進 repo 的 <code>_data/atcoder.yml</code>。</p>
+        <p class="note">按下後會打開 GitHub，再按 Submit new issue，約一兩分鐘後所有裝置都看得到。</p>
       </form>
     </details>
+    <p class="note" id="message" role="status"></p>
 
     <p class="note" id="count"></p>
-    <button type="button" id="remove" hidden>移除這個 contest</button>
+    <div class="contest-actions">
+      <button type="button" id="sync" hidden>同步到所有裝置</button>
+      <button type="button" id="remove" hidden>移除這個 contest</button>
+    </div>
     <div class="table-scroll"><table id="table"></table></div>
   </section>
 
@@ -46,7 +49,8 @@ permalink: /problem-solving/atcoder/
 <script>
 window.ATCODER_CONFIG = {
   user: {{ site.data.atcoder.user | jsonify }},
-  contests: {{ site.data.atcoder.contests | jsonify }},
+  repo: {{ site.data.atcoder.repo | jsonify }},
+  contests: {{ site.data.atcoder_contests | jsonify | replace: "</", "<\/" }},
   notes: [
     {%- assign all_notes = site.problems | concat: site.algorithms -%}
     {%- for note in all_notes -%}

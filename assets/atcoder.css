@@ -82,7 +82,7 @@ hr {
 .status, .note { color: #767676; font-size: 0.85rem; }
 .status:empty, .note:empty { display: none; }
 
-#remove { margin-bottom: 12px; }
+.contest-actions { display: flex; gap: 8px; margin-bottom: 12px; }
 
 .table-scroll { overflow-x: auto; }
 
