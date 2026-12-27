@@ -1,0 +1,42 @@
+name: Update AtCoder data
+
+on:
+  schedule:
+    - cron: "30 17 * * *" # 每天台灣時間 01:30
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/update-atcoder-data.yml
+      - .github/scripts/update_atcoder_data.py
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency: update-atcoder-data
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - run: python3 .github/scripts/update_atcoder_data.py
+      - name: Commit and publish if changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add assets/atcoder-data.json
+          if git diff --cached --quiet; then
+            echo "No changes"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update AtCoder data"
+          git pull --rebase origin main
+          git push origin HEAD:main
+          # 用 GITHUB_TOKEN 推送的 commit 不會自動觸發 Pages，要自己要求部署
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"

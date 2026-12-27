@@ -1,7 +1,8 @@
 (function () {
   'use strict';
 
-  const RESOURCES = 'https://kenkoooo.com/atcoder/resources/';
+  // 由 .github/workflows/update-atcoder-data.yml 每天更新
+  const DATA = '/assets/atcoder-data.json';
   const SUBMISSIONS = 'https://kenkoooo.com/atcoder/atcoder-api/v3/user/submissions';
   const ATCODER = 'https://atcoder.jp/contests/';
   const PAGE_SIZE = 500;
@@ -20,8 +21,7 @@
 
   const $ = (id) => document.getElementById(id);
   const contests = new Map();   // contest id -> { id, title, start, problems }
-  const problems = new Map();   // problem id -> { id, name, contest, index }
-  let models = {};
+  const problems = new Map();   // problem id -> { id, name, contest, index, difficulty }
   let history = {};             // problem id -> 第一次 AC 的時間，0 表示交過但沒 AC
   let tabs = [];
   let current = 'ABC';
@@ -68,26 +68,20 @@
 
   /* ---------- 資料 ---------- */
 
-  function buildContests(contestList, problemList, pairs) {
-    const names = new Map(problemList.map((p) => [p.id, p.name]));
-    contestList.forEach((c) => {
-      contests.set(c.id, { id: c.id, title: c.title, start: c.start_epoch_second, problems: [] });
+  function buildContests(data) {
+    data.problems.forEach(([id, name, contest, index, difficulty]) => {
+      problems.set(id, { id: id, name: name, contest: contest, index: index, difficulty: difficulty });
     });
-    pairs.forEach((p) => {
-      const contest = contests.get(p.contest_id);
-      if (!contest) return;
-      contest.problems.push({
-        id: p.problem_id,
-        name: names.get(p.problem_id) || p.problem_id,
-        contest: p.contest_id,
-        index: p.problem_index
+    data.contests.forEach(([id, title, start, list]) => {
+      contests.set(id, {
+        id: id,
+        title: title,
+        start: start,
+        problems: list
+          .map(([problem, index]) => (
+            { id: problem, name: (problems.get(problem) || { name: problem }).name, contest: id, index: index }))
+          .sort((a, b) => a.index.localeCompare(b.index, 'en', { numeric: true }))
       });
-    });
-    contests.forEach((c) => {
-      c.problems.sort((a, b) => a.index.localeCompare(b.index, 'en', { numeric: true }));
-    });
-    problemList.forEach((p) => {
-      problems.set(p.id, { id: p.id, name: p.name, contest: p.contest_id, index: p.problem_index });
     });
   }
 
@@ -121,7 +115,7 @@
 
   // 與 AtCoder Problems 相同，低於 400 的難度會修正為正數
   function difficultyOf(id) {
-    const d = models[id] && models[id].difficulty;
+    const d = problems.has(id) ? problems.get(id).difficulty : null;
     if (typeof d !== 'number') return null;
     return Math.round(d >= 400 ? d : 400 / Math.exp(1 - d / 400));
   }
@@ -398,21 +392,16 @@
   async function start() {
     let historyFailed = false;
     try {
-      const [contestList, problemList, pairs, modelMap, results] = await Promise.all([
-        fetchJson(RESOURCES + 'contests.json'),
-        fetchJson(RESOURCES + 'problems.json'),
-        fetchJson(RESOURCES + 'contest-problem.json'),
-        // 難度只影響顏色，抓不到時仍顯示列表
-        fetchJson(RESOURCES + 'problem-models.json').catch(() => ({})),
+      const [data, results] = await Promise.all([
+        fetchJson(DATA),
         loadHistory().catch((err) => {
           console.error(err);
           historyFailed = true;
           return readStorage(HISTORY_KEY, { results: {} }).results;
         })
       ]);
-      models = modelMap;
       history = results;
-      buildContests(contestList, problemList, pairs);
+      buildContests(data);
     } catch (err) {
       console.error(err);
       $('status').textContent = '題目資料載入失敗，請稍後重新整理，或直接到 AtCoder Problems 查看。';
