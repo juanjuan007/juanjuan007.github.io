@@ -43,9 +43,18 @@ layout: default
 
   {% comment %}
   Render tags
+  大小寫不同的標籤（Atcoder、ATCODER）視為同一組
   {% endcomment %}
 
+  {% assign shown_tags = "" | split: "," %}
+
   {% for tag in unique_tags %}
+
+      {% assign tag_key = tag | downcase %}
+      {% if shown_tags contains tag_key %}
+          {% continue %}
+      {% endif %}
+      {% assign shown_tags = shown_tags | push: tag_key %}
 
       {% if tag != "list" and tag != "-1" %}
 
@@ -63,7 +72,8 @@ layout: default
                       {% continue %}
                   {% endif %}
 
-                  {% if item.tags contains tag %}
+                  {% assign item_tags = item.tags | join: "," | downcase | split: "," %}
+                  {% if item_tags contains tag_key %}
 
                       <li class="post-item">
                           <a class="post-link" href="{{ item.url }}">
