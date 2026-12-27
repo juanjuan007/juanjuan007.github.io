@@ -8,6 +8,8 @@ layout: default
   <h1>{{ page.title }}</h1>
   <hr>
 
+  {{ content }}
+
   {% assign source = page.source | default: "problems" %}
   {% assign notes = site[source] %}
 
