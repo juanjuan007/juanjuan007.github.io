@@ -1,14 +1,8 @@
 # AtCoder 題目列表的設定，網頁在 /problem-solving/atcoder/
+# 自訂 contest 在 atcoder_contests.json，由網頁上的「加入 contest」更新
 
 # 要標示 AC 的 AtCoder 帳號
 user: juanjuan007
 
-# 自訂 contest，每一個會多一個分頁。
-# items 可以放整場比賽的 ID（例如 dp），也可以放單一題目的 ID（例如 abc185_f）。
-# ID 就是網址裡的那段：atcoder.jp/contests/dp、atcoder.jp/contests/abc185/tasks/abc185_f
-contests:
-  - title: DP Contest
-    items: [dp]
-
-  - title: "AAL Contest 001: Let's use segtree!"
-    items: [aalc001]
+# 網頁加入或移除 contest 時，會在這個 repo 開 issue
+repo: juanjuan007/juanjuan007.github.io

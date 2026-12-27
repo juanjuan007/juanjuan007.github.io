@@ -82,7 +82,7 @@ hr {
 .status, .note { color: #767676; font-size: 0.85rem; }
 .status:empty, .note:empty { display: none; }
 
-#remove { margin-bottom: 12px; }
+.contest-actions { display: flex; gap: 8px; margin-bottom: 12px; }
 
 .table-scroll { overflow-x: auto; }
 
@@ -109,8 +109,7 @@ td { min-width: 100px; }
 .problem { overflow-wrap: anywhere; }
 .problem + .problem { margin-top: 8px; }
 
-.editorial { margin-left: 8px; color: #666; font-size: 0.75rem; white-space: nowrap; }
-.atcoder-container .editorial { text-decoration: underline; }
+.editorial { margin-left: 4px; color: #666; white-space: nowrap; }
 
 .circle {
     display: inline-block;

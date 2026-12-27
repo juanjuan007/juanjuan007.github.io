@@ -29,33 +29,50 @@ permalink: /problem-solving/atcoder/
         <label for="add-items">比賽或題目的網址 / ID，一行一個</label>
         <textarea id="add-items" required rows="4" placeholder="https://atcoder.jp/contests/typical90&#10;abc185_f"></textarea>
         <button type="submit">加入</button>
-        <p class="note" id="add-message" role="status"></p>
-        <p class="note">在這裡加入的只會存在這個瀏覽器。想讓所有裝置都看得到，請寫進 repo 的 <code>_data/atcoder.yml</code>。</p>
+        <p class="note">按下後會打開 GitHub，再按 Submit new issue，約一兩分鐘後所有裝置都看得到。</p>
       </form>
     </details>
+    <p class="note" id="message" role="status"></p>
 
     <p class="note" id="count"></p>
-    <button type="button" id="remove" hidden>移除這個 contest</button>
+    <div class="contest-actions">
+      <button type="button" id="sync" hidden>同步到所有裝置</button>
+      <button type="button" id="remove" hidden>移除這個 contest</button>
+    </div>
     <div class="table-scroll"><table id="table"></table></div>
   </section>
 
   <section id="view-me" hidden></section>
 </div>
 
-{% comment %} 內文有連到 AtCoder 題目的筆記，會成為該題的「題解」 {% endcomment %}
+{% comment %}
+檔名是 Atcoder- 開頭，或有 Atcoder tag 的筆記會成為「題解」。
+題目由檔名決定，例如 Atcoder-ABC-222F.md；看不出來時依序改用標題、內文的 AtCoder 題目連結。
+{% endcomment %}
 <script>
 window.ATCODER_CONFIG = {
   user: {{ site.data.atcoder.user | jsonify }},
-  contests: {{ site.data.atcoder.contests | jsonify }},
+  repo: {{ site.data.atcoder.repo | jsonify }},
+  contests: {{ site.data.atcoder_contests | jsonify | replace: "</", "<\/" }},
   notes: [
     {%- assign all_notes = site.problems | concat: site.algorithms -%}
     {%- for note in all_notes -%}
-      {%- if note.tags contains "-1" -%}{%- continue -%}{%- endif -%}
+      {%- assign tags = note.tags | join: "," | upcase | split: "," -%}
+      {%- if tags contains "-1" -%}{%- continue -%}{%- endif -%}
+      {%- assign file = note.path | split: "/" | last -%}
+      {%- assign prefix = file | slice: 0, 8 | upcase -%}
+      {%- unless prefix == "ATCODER-" or tags contains "ATCODER" -%}{%- continue -%}{%- endunless -%}
       {%- assign parts = note.content | split: "/tasks/" -%}
-      {%- for part in parts offset: 1 -%}
-        {%- assign id = part | truncate: 60, "" | replace: ")", " " | replace: '"', " " | replace: "/", " " | replace: "?", " " | replace: "#", " " | replace: "<", " " | replace: ">", " " | replace: "]", " " | strip_newlines | split: " " | first -%}
-        [{{ id | jsonify }}, {{ note.url | jsonify }}],
-      {%- endfor -%}
+      {
+        file: {{ file | jsonify | replace: "</", "<\/" }},
+        title: {{ note.title | jsonify | replace: "</", "<\/" }},
+        url: {{ note.url | jsonify }},
+        links: [
+          {%- for part in parts offset: 1 -%}
+            {{ part | slice: 0, 40 | jsonify | replace: "</", "<\/" }},
+          {%- endfor -%}
+        ]
+      },
     {%- endfor -%}
   ]
 };

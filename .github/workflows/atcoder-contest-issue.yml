@@ -1,0 +1,52 @@
+name: Apply AtCoder contest issue
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: write
+  issues: write
+  pages: write
+
+jobs:
+  apply:
+    # 任何人都能開 issue，只處理 repo 擁有者開的
+    if: github.event.issue.user.login == github.repository_owner && startsWith(github.event.issue.title, '[AtCoder]')
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ISSUE_NUMBER: ${{ github.event.issue.number }}
+      ISSUE_BODY: ${{ github.event.issue.body }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Update contests
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # 連續加入好幾個時可能同時推送，被拒絕就從最新的 main 重做
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            git reset --hard origin/main
+            if ! python3 .github/scripts/apply_contest_issue.py 2> error.txt; then
+              cat error.txt
+              gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body "沒有更新：$(tail -n 1 error.txt)"
+              exit 1
+            fi
+            git add _data/atcoder_contests.json
+            if git diff --cached --quiet; then
+              echo "No changes"
+              break
+            fi
+            git commit -m "Update AtCoder contests (#$ISSUE_NUMBER)"
+            if git push origin HEAD:main; then
+              # 用 GITHUB_TOKEN 推送的 commit 不會自動觸發 Pages，要自己要求部署
+              gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
+              break
+            fi
+            if [ "$attempt" = 5 ]; then exit 1; fi
+            sleep 3
+          done
+          gh issue close "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY"
