@@ -213,20 +213,19 @@
         list.forEach((p) => td.appendChild(problemBlock(p, false)));
       });
     });
-    return { shown: rows.flatMap((c) => c.problems), nodes: [headerRow(['Contest', ...columns]), body] };
+    return [headerRow(['Contest', ...columns]), body];
   }
 
   function customTable(tab) {
-    const shown = problemsOf(tab.items);
     const body = element('tbody');
-    shown.forEach((p) => {
+    problemsOf(tab.items).forEach((p) => {
       const tr = body.appendChild(element('tr'));
       tr.appendChild(mark(element('td'), [p])).appendChild(problemBlock(p, true));
       const contest = contests.get(p.contest);
       tr.appendChild(element('td')).appendChild(
         link(ATCODER + p.contest, contest ? contest.title : p.contest, 'contest'));
     });
-    return { shown: shown, nodes: [headerRow(['題目', '比賽']), body] };
+    return [headerRow(['題目', '比賽']), body];
   }
 
   function renderTable() {
@@ -243,10 +242,7 @@
       return button;
     }));
 
-    const result = tab.items ? customTable(tab) : seriesTable(tab.key);
-    $('table').replaceChildren(...result.nodes);
-    $('count').textContent =
-      'AC ' + result.shown.filter((p) => isSolved(p.id)).length + ' / ' + result.shown.length + ' 題';
+    $('table').replaceChildren(...(tab.items ? customTable(tab) : seriesTable(tab.key)));
     $('sync').hidden = tab.local === undefined;
     $('remove').hidden = !tab.items;
   }
