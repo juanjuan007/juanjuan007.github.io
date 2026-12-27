@@ -1,7 +1,7 @@
 ---
 layout: post
 title: "222F-Expensive Expense"
-tags: ["Atcoder"]
+tags: ["ATCODER"]
 ---
 
 > 20260722

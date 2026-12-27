@@ -45,7 +45,10 @@ permalink: /problem-solving/atcoder/
   <section id="view-me" hidden></section>
 </div>
 
-{% comment %} 內文有連到 AtCoder 題目的筆記，會成為該題的「題解」 {% endcomment %}
+{% comment %}
+有 ATCODER tag 的筆記會成為「題解」。題目由標題決定，例如「ATCODER - ABC - 222 (F)」，
+標題看不出來時才用內文的 AtCoder 題目連結。
+{% endcomment %}
 <script>
 window.ATCODER_CONFIG = {
   user: {{ site.data.atcoder.user | jsonify }},
@@ -54,12 +57,19 @@ window.ATCODER_CONFIG = {
   notes: [
     {%- assign all_notes = site.problems | concat: site.algorithms -%}
     {%- for note in all_notes -%}
-      {%- if note.tags contains "-1" -%}{%- continue -%}{%- endif -%}
+      {%- assign tags = note.tags | join: "," | upcase | split: "," -%}
+      {%- if tags contains "-1" -%}{%- continue -%}{%- endif -%}
+      {%- unless tags contains "ATCODER" -%}{%- continue -%}{%- endunless -%}
       {%- assign parts = note.content | split: "/tasks/" -%}
-      {%- for part in parts offset: 1 -%}
-        {%- assign id = part | truncate: 60, "" | replace: ")", " " | replace: '"', " " | replace: "/", " " | replace: "?", " " | replace: "#", " " | replace: "<", " " | replace: ">", " " | replace: "]", " " | strip_newlines | split: " " | first -%}
-        [{{ id | jsonify }}, {{ note.url | jsonify }}],
-      {%- endfor -%}
+      {
+        title: {{ note.title | jsonify | replace: "</", "<\/" }},
+        url: {{ note.url | jsonify }},
+        links: [
+          {%- for part in parts offset: 1 -%}
+            {{ part | slice: 0, 40 | jsonify | replace: "</", "<\/" }},
+          {%- endfor -%}
+        ]
+      },
     {%- endfor -%}
   ]
 };

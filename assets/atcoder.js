@@ -15,10 +15,10 @@
   const config = window.ATCODER_CONFIG;
   const HISTORY_KEY = 'atcoder-history-' + config.user;
   const CUSTOM_KEY = 'atcoder-custom-contests';
-  const notes = new Map(config.notes);
 
   const $ = (id) => document.getElementById(id);
   const contests = new Map();   // contest id -> { id, title, start, problems }
+  const notes = new Map();      // problem id -> 題解筆記的網址
   const problems = new Map();   // problem id -> { id, name, contest, index, difficulty }
   let profile = null;           // AtCoder 個人頁的 rating 資料，抓不到時是 null
   let history = {};             // problem id -> 第一次 AC 的時間，0 表示交過但沒 AC
@@ -81,6 +81,25 @@
             { id: problem, name: (problems.get(problem) || { name: problem }).name, contest: id, index: index }))
           .sort((a, b) => a.index.localeCompare(b.index, 'en', { numeric: true }))
       });
+    });
+  }
+
+  // 標題裡的 ABC / ARC / AGC、場次和題號，例如「ATCODER - ABC - 222 (F)」「ABC222F」；
+  // 一篇寫好幾題時題號可以連著寫，例如「ABC - 222 (ABCD)」
+  function problemsInTitle(title) {
+    const found = title.match(/(ABC|ARC|AGC)[\s\-_]*(\d{1,3})[\s\-_(（]*(Ex|[A-H](?:[\s,、\/&+]*[A-H])*)(?![a-z])/i);
+    if (!found) return [];
+    const contest = contests.get(found[1].toLowerCase() + found[2].padStart(3, '0'));
+    if (!contest) return [];
+    const columns = /^ex$/i.test(found[3]) ? ['H'] : found[3].toUpperCase().match(/[A-H]/g);
+    return contest.problems.filter((p) => columns.includes(columnOf(p.index))).map((p) => p.id);
+  }
+
+  function buildNotes() {
+    config.notes.forEach((note) => {
+      const byTitle = problemsInTitle(note.title);
+      const ids = byTitle.length ? byTitle : note.links.map((text) => text.match(/^\w*/)[0]);
+      ids.forEach((id) => notes.set(id, note.url));
     });
   }
 
@@ -448,6 +467,7 @@
       profile = profileData;
       history = results;
       buildContests(data);
+      buildNotes();
     } catch (err) {
       console.error(err);
       $('status').textContent = '題目資料載入失敗，請稍後重新整理，或直接到 AtCoder Problems 查看。';
