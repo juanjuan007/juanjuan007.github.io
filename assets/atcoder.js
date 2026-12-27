@@ -3,16 +3,14 @@
 
   // 由 .github/workflows/update-atcoder-data.yml 每天更新
   const DATA = '/assets/atcoder-data.json';
+  const PROFILE = '/assets/atcoder-profile.json';
   const SUBMISSIONS = 'https://kenkoooo.com/atcoder/atcoder-api/v3/user/submissions';
   const ATCODER = 'https://atcoder.jp/contests/';
   const PAGE_SIZE = 500;
   const DAY = 86400;
 
   const SERIES = { ABC: /^abc\d+$/, ARC: /^arc\d+$/, AGC: /^agc\d+$/ };
-  const COLORS = [
-    ['gray', '灰'], ['brown', '茶'], ['green', '綠'], ['cyan', '水'],
-    ['blue', '藍'], ['yellow', '黃'], ['orange', '橙'], ['red', '紅']
-  ];
+  const COLORS = ['gray', 'brown', 'green', 'cyan', 'blue', 'yellow', 'orange', 'red'];
 
   const config = window.ATCODER_CONFIG;
   const HISTORY_KEY = 'atcoder-history-' + config.user;
@@ -22,6 +20,7 @@
   const $ = (id) => document.getElementById(id);
   const contests = new Map();   // contest id -> { id, title, start, problems }
   const problems = new Map();   // problem id -> { id, name, contest, index, difficulty }
+  let profile = null;           // AtCoder 個人頁的 rating 資料，抓不到時是 null
   let history = {};             // problem id -> 第一次 AC 的時間，0 表示交過但沒 AC
   let tabs = [];
   let current = 'ABC';
@@ -120,7 +119,8 @@
     return Math.round(d >= 400 ? d : 400 / Math.exp(1 - d / 400));
   }
 
-  const colorIndex = (difficulty) => Math.min(Math.floor(difficulty / 400), COLORS.length - 1);
+  // 難度和 rating 都是每 400 一個顏色
+  const colorOf = (value) => COLORS[Math.min(Math.floor(value / 400), COLORS.length - 1)];
 
   // ABC 的 Ex 就是第八題；F2 這類子題放在 F 欄
   const columnOf = (index) => (index === 'Ex' ? 'H' : index.charAt(0).toUpperCase());
@@ -140,18 +140,25 @@
 
   /* ---------- 題目列表 ---------- */
 
+  // 和 AtCoder Problems 一樣，圓圈越滿代表越接近下一個顏色
+  function difficultyCircle(difficulty) {
+    const circle = element('span', 'circle circle-' + colorOf(difficulty));
+    const filled = difficulty >= 3200 ? 100 : (difficulty % 400) / 4;
+    circle.style.setProperty('--filled', filled + '%');
+    circle.title = '難度 ' + difficulty;
+    circle.setAttribute('role', 'img');
+    circle.setAttribute('aria-label', circle.title);
+    return circle;
+  }
+
   function problemBlock(p, withIndex) {
-    const task = ATCODER + p.contest + '/tasks/' + p.id;
     const difficulty = difficultyOf(p.id);
     const block = element('div', 'problem');
-    const name = link(task, (withIndex ? p.index + '. ' : '') + p.name,
-      'diff-' + (difficulty === null ? 'none' : COLORS[colorIndex(difficulty)][0]));
-    name.title = difficulty === null ? '難度未知' : '難度 ' + difficulty;
-    block.appendChild(name);
-
-    const extra = block.appendChild(element('span', 'extra'));
-    extra.appendChild(link(task + '/editorial', '題解'));
-    if (notes.has(p.id)) extra.appendChild(link(notes.get(p.id), '我的筆記'));
+    if (difficulty !== null) block.appendChild(difficultyCircle(difficulty));
+    block.appendChild(link(ATCODER + p.contest + '/tasks/' + p.id,
+      (withIndex ? p.index + '. ' : '') + p.name,
+      'diff-' + (difficulty === null ? 'none' : colorOf(difficulty))));
+    if (notes.has(p.id)) block.appendChild(link(notes.get(p.id), '題解', 'editorial'));
     return block;
   }
 
@@ -170,11 +177,8 @@
     return head;
   }
 
-  const matches = (text, query) => text.toLowerCase().includes(query);
-
-  function seriesTable(series, query) {
-    const rows = contestsOf(series).filter((c) => matches(c.id + ' ' + c.title, query) ||
-      c.problems.some((p) => matches(p.name, query)));
+  function seriesTable(series) {
+    const rows = contestsOf(series);
     const columns = [...new Set(rows.flatMap((c) => c.problems.map((p) => columnOf(p.index))))].sort();
     const body = element('tbody');
     rows.forEach((c) => {
@@ -193,8 +197,8 @@
     return { shown: rows.flatMap((c) => c.problems), nodes: [headerRow(['Contest', ...columns]), body] };
   }
 
-  function customTable(tab, query) {
-    const shown = problemsOf(tab.items).filter((p) => matches(p.id + ' ' + p.name, query));
+  function customTable(tab) {
+    const shown = problemsOf(tab.items);
     const body = element('tbody');
     shown.forEach((p) => {
       const tr = body.appendChild(element('tr'));
@@ -220,13 +224,10 @@
       return button;
     }));
 
-    const query = $('search').value.trim().toLowerCase();
-    const result = tab.items ? customTable(tab, query) : seriesTable(tab.key, query);
+    const result = tab.items ? customTable(tab) : seriesTable(tab.key);
     $('table').replaceChildren(...result.nodes);
-    $('table').hidden = !result.shown.length;
-    $('count').textContent = result.shown.length
-      ? 'AC ' + result.shown.filter((p) => isSolved(p.id)).length + ' / ' + result.shown.length + ' 題'
-      : '找不到符合的比賽或題目';
+    $('count').textContent =
+      'AC ' + result.shown.filter((p) => isSolved(p.id)).length + ' / ' + result.shown.length + ' 題';
     $('remove').hidden = tab.local === undefined;
   }
 
@@ -284,95 +285,112 @@
 
   /* ---------- 個人介面 ---------- */
 
-  const dayOf = (epoch) => Math.floor((epoch + 9 * 3600) / DAY);   // AtCoder 以日本時間換日
+  function svg(tag, attributes, text) {
+    const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    Object.entries(attributes).forEach(([key, value]) => el.setAttribute(key, value));
+    if (text !== undefined) el.textContent = text;
+    return el;
+  }
 
-  function streaks(times) {
-    const days = [...new Set(times.map(dayOf))].sort((a, b) => a - b);
-    let longest = 0;
-    let run = 0;
-    days.forEach((day, i) => {
-      run = i && day === days[i - 1] + 1 ? run + 1 : 1;
-      longest = Math.max(longest, run);
+  const dateOf = (epoch) => new Date(epoch * 1000).toLocaleDateString('zh-TW', { timeZone: 'Asia/Tokyo' });
+
+  // 上方一條顯示選到的比賽，下方是依 rating 顏色分層的走勢圖
+  function ratingGraph(results) {
+    const W = 640, H = 360, LEFT = 44, RIGHT = 12, TOP = 12, BOTTOM = 28;
+    const ratings = results.map((r) => r.rating);
+    const low = Math.max(0, Math.min(...ratings) - 100);
+    const high = Math.max(...ratings) + 200;
+    const first = results[0].time - 7 * DAY;
+    const last = results[results.length - 1].time + 7 * DAY;
+    const x = (time) => LEFT + (time - first) / (last - first) * (W - LEFT - RIGHT);
+    const y = (rating) => H - BOTTOM - (rating - low) / (high - low) * (H - TOP - BOTTOM);
+
+    const chart = svg('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'rating-graph', role: 'group', 'aria-label': 'Rating 走勢圖' });
+    COLORS.forEach((color, i) => {
+      const from = Math.max(low, i * 400);
+      const to = i === COLORS.length - 1 ? high : Math.min(high, (i + 1) * 400);
+      if (from >= to) return;
+      chart.appendChild(svg('rect', {
+        x: LEFT, y: y(to), width: W - LEFT - RIGHT, height: y(from) - y(to), class: 'band band-' + color
+      }));
     });
-    const today = dayOf(Date.now() / 1000);
-    return { longest: longest, current: days.length && days[days.length - 1] >= today - 1 ? run : 0 };
-  }
+    for (let rating = Math.ceil(low / 400) * 400; rating <= high; rating += 400) {
+      chart.appendChild(svg('line', { x1: LEFT, x2: W - RIGHT, y1: y(rating), y2: y(rating), class: 'grid' }));
+      chart.appendChild(svg('text', { x: LEFT - 6, y: y(rating) + 4, 'text-anchor': 'end' }, rating));
+    }
+    for (let i = 0; i < 5; i++) {
+      const time = first + (last - first) * (i + 0.5) / 5;
+      const date = new Date(time * 1000);
+      chart.appendChild(svg('text', { x: x(time), y: H - 8, 'text-anchor': 'middle' },
+        date.getFullYear() + '/' + (date.getMonth() + 1)));
+    }
+    chart.appendChild(svg('polyline', {
+      points: results.map((r) => x(r.time) + ',' + y(r.rating)).join(' '), class: 'line'
+    }));
 
-  function progressRow(label, list, className) {
-    const done = list.filter((p) => isSolved(p.id)).length;
-    const row = element('div', 'progress-row');
-    row.appendChild(element('span', className, label));
-    const bar = row.appendChild(element('progress'));
-    bar.max = list.length || 1;
-    bar.value = done;
-    bar.setAttribute('aria-label', label);
-    row.appendChild(element('span', 'number', done + ' / ' + list.length));
-    return row;
-  }
+    const detail = element('div', 'rating-detail');
+    const points = [];
+    function select(i) {
+      const r = results[i];
+      const change = r.rating - r.before;
+      const text = element('div');
+      text.append(
+        link(ATCODER + r.contest, r.name, 'contest'),
+        element('span', '', dateOf(r.time) + '　第 ' + r.place + ' 名　' + (change >= 0 ? '+' : '') + change));
+      detail.replaceChildren(element('strong', 'diff-' + colorOf(r.rating), String(r.rating)), text);
+      points.forEach((point, j) => point.classList.toggle('selected', i === j));
+    }
+    results.forEach((r, i) => {
+      const point = svg('circle', {
+        cx: x(r.time), cy: y(r.rating), r: 5, class: 'point point-' + colorOf(r.rating),
+        tabindex: 0, role: 'img', 'aria-label': dateOf(r.time) + ' ' + r.name + ' rating ' + r.rating
+      });
+      ['mouseenter', 'focus', 'click'].forEach((type) => point.addEventListener(type, () => select(i)));
+      points.push(chart.appendChild(point));
+    });
+    select(results.length - 1);
 
-  function panel(title, children) {
-    const box = element('section', 'panel');
-    box.appendChild(element('h2', '', title));
-    box.append(...children);
+    const box = element('div', 'rating');
+    box.append(detail, chart);
     return box;
+  }
+
+  function profileTable(rows) {
+    const table = element('table', 'profile-table');
+    rows.forEach(([label, ...content]) => {
+      const tr = table.appendChild(element('tr'));
+      tr.appendChild(element('th', '', label)).scope = 'row';
+      tr.appendChild(element('td')).append(...content);
+    });
+    return table;
   }
 
   function renderMe() {
     const solved = Object.keys(history).filter(isSolved);
-    const streak = streaks(solved.map((id) => history[id]));
+    const results = profile ? profile.results : [];
+    const rating = results.length ? results[results.length - 1].rating : null;
+    const ratingText = (value) => element('strong', 'diff-' + colorOf(value), String(value));
 
-    const heading = element('p', 'profile');
-    heading.append(
-      link('https://atcoder.jp/users/' + config.user, config.user, 'user'),
-      link('https://atcoder.jp/users/' + config.user + '/history', '比賽紀錄'),
-      link('https://kenkoooo.com/atcoder/#/user/' + config.user, 'AtCoder Problems'));
+    const heading = element('h2', 'profile-name');
+    heading.appendChild(link('https://atcoder.jp/users/' + config.user, config.user,
+      'diff-' + (rating === null ? 'none' : colorOf(rating))));
 
-    const tiles = element('div', 'tiles');
-    [['AC 題數', solved.length], ['目前連續天數', streak.current], ['最長連續天數', streak.longest]]
-      .forEach(([label, value]) => {
-        const tile = tiles.appendChild(element('div', 'tile'));
-        tile.append(element('strong', '', String(value)), element('span', '', label));
-      });
-
-    const grid = element('div', 'panels');
-    const everything = [];
-    Object.keys(SERIES).forEach((series) => {
-      const list = contestsOf(series).flatMap((c) => c.problems);
-      everything.push(...list);
-      const columns = [...new Set(list.map((p) => columnOf(p.index)))].sort();
-      grid.appendChild(panel(series, columns.map((col) => (
-        progressRow(col, list.filter((p) => columnOf(p.index) === col))))));
-    });
-
-    // 同一題可能同時出現在 ABC 和 ARC，難度統計只算一次
-    const unique = [...new Map(everything.map((p) => [p.id, p])).values()];
-    grid.appendChild(panel('難度', COLORS.map(([color, label], i) => {
-      const list = unique.filter((p) => {
-        const d = difficultyOf(p.id);
-        return d !== null && colorIndex(d) === i;
-      });
-      return progressRow(label, list, 'diff-' + color);
-    })));
-
-    const custom = tabs.filter((t) => t.items);
-    if (custom.length) {
-      grid.appendChild(panel('自訂 contest', custom.map((t) => progressRow(t.title, problemsOf(t.items)))));
+    const rows = [];
+    if (rating !== null) {
+      if (profile.rank) rows.push(['Rank', profile.rank + (profile.top ? '（Top ' + profile.top + '）' : '')]);
+      rows.push(
+        ['Rating', ratingText(rating)],
+        ['Highest Rating', ratingText(Math.max(...results.map((r) => r.rating)))],
+        ['Rated Matches', String(results.length)],
+        ['Last Rated Match', dateOf(results[results.length - 1].time)]);
     }
+    rows.push(['Accepted', solved.length + ' 題']);
 
-    const recent = element('ul', 'recent');
-    solved.filter((id) => problems.has(id))
-      .sort((a, b) => history[b] - history[a])
-      .slice(0, 20)
-      .forEach((id) => {
-        const li = recent.appendChild(element('li'));
-        li.append(
-          element('time', '', new Date(history[id] * 1000).toLocaleDateString('zh-TW')),
-          problemBlock(problems.get(id), false));
-      });
-    const empty = element('p', 'note', '還沒有 AC 紀錄');
-    grid.appendChild(panel('最近 AC', [recent.children.length ? recent : empty]));
+    const status = element('div', 'contest-status');
+    status.appendChild(profileTable(rows));
+    if (results.length) status.appendChild(ratingGraph(results));
 
-    $('view-me').replaceChildren(heading, tiles, grid);
+    $('view-me').replaceChildren(heading, status);
   }
 
   /* ---------- 啟動 ---------- */
@@ -392,14 +410,16 @@
   async function start() {
     let historyFailed = false;
     try {
-      const [data, results] = await Promise.all([
+      const [data, profileData, results] = await Promise.all([
         fetchJson(DATA),
+        fetchJson(PROFILE).catch(() => null),
         loadHistory().catch((err) => {
           console.error(err);
           historyFailed = true;
           return readStorage(HISTORY_KEY, { results: {} }).results;
         })
       ]);
+      profile = profileData;
       history = results;
       buildContests(data);
     } catch (err) {
@@ -410,7 +430,6 @@
 
     $('status').textContent = historyFailed ? 'AC 紀錄更新失敗，目前顯示的可能不是最新的，請稍後重新整理。' : '';
     buildTabs();
-    $('search').addEventListener('input', renderTable);
     $('add-form').addEventListener('submit', addContest);
     $('remove').addEventListener('click', removeContest);
     window.addEventListener('hashchange', route);
