@@ -1,0 +1,65 @@
+---
+layout: default
+title: AtCoder Problems
+permalink: /problem-solving/atcoder/
+---
+
+<link rel="stylesheet" href="/assets/atcoder.css">
+
+<div class="atcoder-container">
+  <a href="/problem-solving/" class="back-home">← Back</a>
+
+  <h1>{{ page.title }}</h1>
+  <nav class="views">
+    <a href="#table" id="nav-table">題目列表</a>
+    <a href="#me" id="nav-me">個人介面</a>
+  </nav>
+  <hr>
+
+  <p class="status" id="status" role="status">載入中…</p>
+
+  <section id="view-table" hidden>
+    <div class="contest-tabs" id="tabs" role="group" aria-label="比賽"></div>
+
+    <details class="add-contest">
+      <summary>＋ 加入 contest</summary>
+      <form id="add-form">
+        <label for="add-title">名稱</label>
+        <input id="add-title" required maxlength="40" placeholder="例如 Typical 90">
+        <label for="add-items">比賽或題目的網址 / ID，一行一個</label>
+        <textarea id="add-items" required rows="4" placeholder="https://atcoder.jp/contests/typical90&#10;abc185_f"></textarea>
+        <button type="submit">加入</button>
+        <p class="note" id="add-message" role="status"></p>
+        <p class="note">在這裡加入的只會存在這個瀏覽器。想讓所有裝置都看得到，請寫進 repo 的 <code>_data/atcoder.yml</code>。</p>
+      </form>
+    </details>
+
+    <input id="search" type="search" placeholder="搜尋比賽或題目，例如 abc222 或 Expense" aria-label="搜尋比賽或題目">
+    <p class="note" id="count"></p>
+    <button type="button" id="remove" hidden>移除這個 contest</button>
+    <div class="table-scroll"><table id="table"></table></div>
+  </section>
+
+  <section id="view-me" hidden></section>
+
+  <p class="note">資料來源：<a href="https://kenkoooo.com/atcoder/#/table/{{ site.data.atcoder.user }}" target="_blank" rel="noopener">AtCoder Problems (kenkoooo)</a>。綠底是 AC，黃底是交過但還沒 AC，題目顏色是估計難度。</p>
+</div>
+
+{% comment %} 內文有連到 AtCoder 題目的 Problem Solving 筆記，會出現在該題旁邊 {% endcomment %}
+<script>
+window.ATCODER_CONFIG = {
+  user: {{ site.data.atcoder.user | jsonify }},
+  contests: {{ site.data.atcoder.contests | jsonify }},
+  notes: [
+    {%- for note in site.problems -%}
+      {%- if note.tags contains "-1" -%}{%- continue -%}{%- endif -%}
+      {%- assign parts = note.content | split: "/tasks/" -%}
+      {%- for part in parts offset: 1 -%}
+        {%- assign id = part | truncate: 60, "" | replace: ")", " " | replace: '"', " " | replace: "/", " " | replace: "?", " " | replace: "#", " " | replace: "<", " " | replace: ">", " " | replace: "]", " " | strip_newlines | split: " " | first -%}
+        [{{ id | jsonify }}, {{ note.url | jsonify }}],
+      {%- endfor -%}
+    {%- endfor -%}
+  ]
+};
+</script>
+<script src="/assets/atcoder.js"></script>
