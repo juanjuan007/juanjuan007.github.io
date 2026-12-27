@@ -10,10 +10,7 @@
   const DAY = 86400;
 
   const SERIES = { ABC: /^abc\d+$/, ARC: /^arc\d+$/, AGC: /^agc\d+$/ };
-  const COLORS = [
-    ['gray', '灰'], ['brown', '茶'], ['green', '綠'], ['cyan', '水'],
-    ['blue', '藍'], ['yellow', '黃'], ['orange', '橙'], ['red', '紅']
-  ];
+  const COLORS = ['gray', 'brown', 'green', 'cyan', 'blue', 'yellow', 'orange', 'red'];
 
   const config = window.ATCODER_CONFIG;
   const HISTORY_KEY = 'atcoder-history-' + config.user;
@@ -123,8 +120,7 @@
   }
 
   // 難度和 rating 都是每 400 一個顏色
-  const colorIndex = (value) => Math.min(Math.floor(value / 400), COLORS.length - 1);
-  const colorOf = (value) => COLORS[colorIndex(value)][0];
+  const colorOf = (value) => COLORS[Math.min(Math.floor(value / 400), COLORS.length - 1)];
 
   // ABC 的 Ex 就是第八題；F2 這類子題放在 F 欄
   const columnOf = (index) => (index === 'Ex' ? 'H' : index.charAt(0).toUpperCase());
@@ -289,39 +285,6 @@
 
   /* ---------- 個人介面 ---------- */
 
-  const dayOf = (epoch) => Math.floor((epoch + 9 * 3600) / DAY);   // AtCoder 以日本時間換日
-
-  function streaks(times) {
-    const days = [...new Set(times.map(dayOf))].sort((a, b) => a - b);
-    let longest = 0;
-    let run = 0;
-    days.forEach((day, i) => {
-      run = i && day === days[i - 1] + 1 ? run + 1 : 1;
-      longest = Math.max(longest, run);
-    });
-    const today = dayOf(Date.now() / 1000);
-    return { longest: longest, current: days.length && days[days.length - 1] >= today - 1 ? run : 0 };
-  }
-
-  function progressRow(label, list, className) {
-    const done = list.filter((p) => isSolved(p.id)).length;
-    const row = element('div', 'progress-row');
-    row.appendChild(element('span', className, label));
-    const bar = row.appendChild(element('progress'));
-    bar.max = list.length || 1;
-    bar.value = done;
-    bar.setAttribute('aria-label', label);
-    row.appendChild(element('span', 'number', done + ' / ' + list.length));
-    return row;
-  }
-
-  function panel(title, children) {
-    const box = element('section', 'panel');
-    box.appendChild(element('h2', '', title));
-    box.append(...children);
-    return box;
-  }
-
   function svg(tag, attributes, text) {
     const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
     Object.entries(attributes).forEach(([key, value]) => el.setAttribute(key, value));
@@ -343,7 +306,7 @@
     const y = (rating) => H - BOTTOM - (rating - low) / (high - low) * (H - TOP - BOTTOM);
 
     const chart = svg('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'rating-graph', role: 'group', 'aria-label': 'Rating 走勢圖' });
-    COLORS.forEach(([color], i) => {
+    COLORS.forEach((color, i) => {
       const from = Math.max(low, i * 400);
       const to = i === COLORS.length - 1 ? high : Math.min(high, (i + 1) * 400);
       if (from >= to) return;
@@ -404,7 +367,6 @@
 
   function renderMe() {
     const solved = Object.keys(history).filter(isSolved);
-    const streak = streaks(solved.map((id) => history[id]));
     const results = profile ? profile.results : [];
     const rating = results.length ? results[results.length - 1].rating : null;
     const ratingText = (value) => element('strong', 'diff-' + colorOf(value), String(value));
@@ -422,53 +384,13 @@
         ['Rated Matches', String(results.length)],
         ['Last Rated Match', dateOf(results[results.length - 1].time)]);
     }
-    rows.push(
-      ['Accepted', solved.length + ' 題'],
-      ['Streak', streak.current + ' 天（最長 ' + streak.longest + ' 天）']);
+    rows.push(['Accepted', solved.length + ' 題']);
 
     const status = element('div', 'contest-status');
     status.appendChild(profileTable(rows));
     if (results.length) status.appendChild(ratingGraph(results));
 
-    const grid = element('div', 'panels');
-    const everything = [];
-    Object.keys(SERIES).forEach((series) => {
-      const list = contestsOf(series).flatMap((c) => c.problems);
-      everything.push(...list);
-      const columns = [...new Set(list.map((p) => columnOf(p.index)))].sort();
-      grid.appendChild(panel(series, columns.map((col) => (
-        progressRow(col, list.filter((p) => columnOf(p.index) === col))))));
-    });
-
-    // 同一題可能同時出現在 ABC 和 ARC，難度統計只算一次
-    const unique = [...new Map(everything.map((p) => [p.id, p])).values()];
-    grid.appendChild(panel('難度', COLORS.map(([color, label], i) => {
-      const list = unique.filter((p) => {
-        const d = difficultyOf(p.id);
-        return d !== null && colorIndex(d) === i;
-      });
-      return progressRow(label, list, 'diff-' + color);
-    })));
-
-    const custom = tabs.filter((t) => t.items);
-    if (custom.length) {
-      grid.appendChild(panel('自訂 contest', custom.map((t) => progressRow(t.title, problemsOf(t.items)))));
-    }
-
-    const recent = element('ul', 'recent');
-    solved.filter((id) => problems.has(id))
-      .sort((a, b) => history[b] - history[a])
-      .slice(0, 20)
-      .forEach((id) => {
-        const li = recent.appendChild(element('li'));
-        li.append(
-          element('time', '', dateOf(history[id])),
-          problemBlock(problems.get(id), false));
-      });
-    const empty = element('p', 'note', '還沒有 AC 紀錄');
-    grid.appendChild(panel('最近 AC', [recent.children.length ? recent : empty]));
-
-    $('view-me').replaceChildren(heading, status, grid);
+    $('view-me').replaceChildren(heading, status);
   }
 
   /* ---------- 啟動 ---------- */
