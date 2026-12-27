@@ -34,24 +34,22 @@ permalink: /problem-solving/atcoder/
       </form>
     </details>
 
-    <input id="search" type="search" placeholder="搜尋比賽或題目，例如 abc222 或 Expense" aria-label="搜尋比賽或題目">
     <p class="note" id="count"></p>
     <button type="button" id="remove" hidden>移除這個 contest</button>
     <div class="table-scroll"><table id="table"></table></div>
   </section>
 
   <section id="view-me" hidden></section>
-
-  <p class="note">資料來源：<a href="https://kenkoooo.com/atcoder/#/table/{{ site.data.atcoder.user }}" target="_blank" rel="noopener">AtCoder Problems (kenkoooo)</a>。綠底是 AC，黃底是交過但還沒 AC，題目顏色是估計難度。</p>
 </div>
 
-{% comment %} 內文有連到 AtCoder 題目的 Problem Solving 筆記，會出現在該題旁邊 {% endcomment %}
+{% comment %} 內文有連到 AtCoder 題目的筆記，會成為該題的「題解」 {% endcomment %}
 <script>
 window.ATCODER_CONFIG = {
   user: {{ site.data.atcoder.user | jsonify }},
   contests: {{ site.data.atcoder.contests | jsonify }},
   notes: [
-    {%- for note in site.problems -%}
+    {%- assign all_notes = site.problems | concat: site.algorithms -%}
+    {%- for note in all_notes -%}
       {%- if note.tags contains "-1" -%}{%- continue -%}{%- endif -%}
       {%- assign parts = note.content | split: "/tasks/" -%}
       {%- for part in parts offset: 1 -%}

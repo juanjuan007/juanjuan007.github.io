@@ -109,8 +109,29 @@ td { min-width: 100px; }
 .problem { overflow-wrap: anywhere; }
 .problem + .problem { margin-top: 8px; }
 
-.extra { display: flex; gap: 8px; margin-top: 4px; font-size: 0.75rem; }
-.extra a { color: #666; }
+.editorial { margin-left: 8px; color: #666; font-size: 0.75rem; white-space: nowrap; }
+.atcoder-container .editorial { text-decoration: underline; }
+
+.circle {
+    display: inline-block;
+    box-sizing: border-box;
+    width: 12px;
+    height: 12px;
+    margin-right: 5px;
+    border: 1px solid var(--color);
+    border-radius: 50%;
+    background: linear-gradient(to top, var(--color) var(--filled), transparent var(--filled));
+    vertical-align: -1px;
+}
+
+.circle-gray, .band-gray, .point-gray { --color: #808080; }
+.circle-brown, .band-brown, .point-brown { --color: #804000; }
+.circle-green, .band-green, .point-green { --color: #008000; }
+.circle-cyan, .band-cyan, .point-cyan { --color: #00c0c0; }
+.circle-blue, .band-blue, .point-blue { --color: #0000ff; }
+.circle-yellow, .band-yellow, .point-yellow { --color: #c0c000; }
+.circle-orange, .band-orange, .point-orange { --color: #ff8000; }
+.circle-red, .band-red, .point-red { --color: #ff0000; }
 
 .diff-none { color: #333; }
 .diff-gray { color: #666; }
@@ -122,13 +143,46 @@ td { min-width: 100px; }
 .diff-orange { color: #a34f00; }
 .diff-red { color: #cc0000; }
 
-.profile { display: flex; flex-wrap: wrap; align-items: baseline; gap: 16px; }
-.profile a { color: #666; font-size: 0.9rem; }
-.profile .user { color: #000; font-size: 1.5rem; font-weight: 700; }
+.profile-name { margin: 0 0 16px; font-size: 1.8rem; }
 
-.tiles { display: flex; flex-wrap: wrap; gap: 32px; margin: 24px 0 32px; }
-.tile strong { display: block; font-size: 2rem; }
-.tile span { color: #767676; font-size: 0.85rem; }
+.contest-status {
+    display: grid;
+    grid-template-columns: minmax(260px, 1fr) minmax(0, 640px);
+    gap: 32px 48px;
+    align-items: start;
+    margin-bottom: 40px;
+}
+
+.profile-table { font-size: 0.95rem; }
+.profile-table th, .profile-table td { border-width: 0 0 1px; }
+.profile-table th { width: 1%; white-space: nowrap; }
+
+.rating-detail {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-height: 48px;
+    margin-bottom: 8px;
+    padding: 8px 12px;
+    border: 1px solid #ddd;
+    font-size: 0.85rem;
+}
+
+.rating-detail strong { font-size: 1.8rem; }
+.rating-detail span { display: block; margin-top: 4px; color: #666; }
+
+.rating-graph { display: block; width: 100%; height: auto; }
+.rating-graph text { fill: #666; font-size: 12px; }
+.band { fill: var(--color); fill-opacity: 0.2; }
+.grid { stroke: #fff; }
+.line { fill: none; stroke: #888; stroke-width: 1.5; }
+.point { fill: var(--color); stroke: #fff; cursor: pointer; }
+.point.selected { r: 7px; stroke: #333; stroke-width: 2; }
+.point:focus { outline: none; stroke: #000; stroke-width: 2; }
+
+@media (max-width: 900px) {
+    .contest-status { grid-template-columns: minmax(0, 1fr); }
+}
 
 .panels {
     display: grid;

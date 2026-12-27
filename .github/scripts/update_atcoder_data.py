@@ -1,20 +1,26 @@
-"""把 AtCoder Problems (kenkoooo) 的題目資料整理成網站用的 assets/atcoder-data.json。
+"""產生 AtCoder 頁面用的資料。
 
-瀏覽器無法跨網域讀取 kenkoooo 的這些靜態檔（沒有 CORS 標頭），所以存一份在自己的網站。
+assets/atcoder-data.json     AtCoder Problems (kenkoooo) 的比賽與題目
+assets/atcoder-profile.json  AtCoder 個人頁上的排名與 rating 紀錄
+
+瀏覽器無法跨網域讀取這些資料（沒有 CORS 標頭），所以存一份在自己的網站。
 """
 import gzip
 import json
+import re
 import time
 import urllib.request
 from pathlib import Path
 
 RESOURCES = "https://kenkoooo.com/atcoder/resources/"
-OUTPUT = Path(__file__).resolve().parents[2] / "assets" / "atcoder-data.json"
+ROOT = Path(__file__).resolve().parents[2]
+OUTPUT = ROOT / "assets" / "atcoder-data.json"
+PROFILE = ROOT / "assets" / "atcoder-profile.json"
 
 
-def fetch(name):
+def fetch(url):
     request = urllib.request.Request(
-        RESOURCES + name,
+        url,
         headers={"Accept-Encoding": "gzip", "User-Agent": "atcoder-table-updater"},
     )
     with urllib.request.urlopen(request, timeout=60) as response:
@@ -22,7 +28,7 @@ def fetch(name):
         if response.headers.get("Content-Encoding") == "gzip":
             body = gzip.decompress(body)
     time.sleep(1)
-    return json.loads(body)
+    return body.decode("utf-8")
 
 
 def dump(rows):
@@ -31,11 +37,11 @@ def dump(rows):
         json.dumps(r, ensure_ascii=False, separators=(",", ":")) for r in rows) + "\n]"
 
 
-def main():
-    contests = fetch("contests.json")
-    problems = fetch("problems.json")
-    pairs = fetch("contest-problem.json")
-    models = fetch("problem-models.json")
+def update_problems():
+    contests = json.loads(fetch(RESOURCES + "contests.json"))
+    problems = json.loads(fetch(RESOURCES + "problems.json"))
+    pairs = json.loads(fetch(RESOURCES + "contest-problem.json"))
+    models = json.loads(fetch(RESOURCES + "problem-models.json"))
     if not (contests and problems and pairs and models):
         raise SystemExit("資料是空的，保留原本的檔案")
 
@@ -58,6 +64,39 @@ def main():
         '{"contests":' + dump(contest_rows) + ',\n"problems":' + dump(problem_rows) + "}\n",
         encoding="utf-8")
     print(len(contest_rows), "contests,", len(problem_rows), "problems")
+
+
+
+def update_profile():
+    user = re.search(r"^user:\s*(\w+)", (ROOT / "_data" / "atcoder.yml").read_text("utf-8"), re.M)[1]
+    page = fetch(f"https://atcoder.jp/users/{user}?lang=en")
+    history = json.loads(re.search(r"rating_history\s*=\s*(\[.*?\]);", page)[1])
+    rank = re.search(r">Rank</th><td>(\d+)\w*(?:\s*<span[^>]*>\(Top ([\d.]+%)\))?", page)
+    profile = {
+        "rank": int(rank[1]) if rank else None,
+        "top": rank[2] if rank else None,
+        "results": [
+            {
+                "time": h["EndTime"],
+                "contest": h["StandingsUrl"].split("/")[2],
+                "name": h["ContestName"],
+                "place": h["Place"],
+                "before": h["OldRating"],
+                "rating": h["NewRating"],
+            }
+            for h in history
+        ],
+    }
+    PROFILE.write_text(json.dumps(profile, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    print(len(history), "rated matches")
+
+
+def main():
+    update_problems()
+    try:
+        update_profile()
+    except Exception as error:  # 個人頁改版或連不上時保留舊檔，不影響題目更新
+        print(f"::warning::個人資料更新失敗：{error!r}")
 
 
 if __name__ == "__main__":

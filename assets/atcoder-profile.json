@@ -1,0 +1,110 @@
+{
+ "rank": 8687,
+ "top": "6.95%",
+ "results": [
+  {
+   "time": 1768052400,
+   "contest": "abc440",
+   "name": "AtCoder Beginner Contest 440",
+   "place": 4089,
+   "before": 0,
+   "rating": 72
+  },
+  {
+   "time": 1781962800,
+   "contest": "abc463",
+   "name": "AtCoder Beginner Contest 463",
+   "place": 88,
+   "before": 72,
+   "rating": 1170
+  },
+  {
+   "time": 1789220400,
+   "contest": "abc475",
+   "name": "AtCoder Beginner Contest 475",
+   "place": 4280,
+   "before": 1170,
+   "rating": 1100
+  },
+  {
+   "time": 1790430000,
+   "contest": "abc477",
+   "name": "UNICORNProgramming Contest2026(AtCoder Beginner Contest 477)",
+   "place": 9023,
+   "before": 1100,
+   "rating": 937
+  },
+  {
+   "time": 1791034800,
+   "contest": "abc478",
+   "name": "AtCoder Beginner Contest 478",
+   "place": 2351,
+   "before": 937,
+   "rating": 1002
+  },
+  {
+   "time": 1791726000,
+   "contest": "abc479",
+   "name": "AtCoder Beginner Contest 479",
+   "place": 1515,
+   "before": 1002,
+   "rating": 1074
+  },
+  {
+   "time": 1792244400,
+   "contest": "abc480",
+   "name": "AtCoder Beginner Contest 480",
+   "place": 1777,
+   "before": 1074,
+   "rating": 1127
+  },
+  {
+   "time": 1792849200,
+   "contest": "abc481",
+   "name": "SMBC Programming Contest #2 (AtCoder Beginner Contest 481）",
+   "place": 555,
+   "before": 1127,
+   "rating": 1259
+  },
+  {
+   "time": 1794058800,
+   "contest": "abc483",
+   "name": "AtCoder Beginner Contest 483",
+   "place": 1383,
+   "before": 1259,
+   "rating": 1290
+  },
+  {
+   "time": 1794663600,
+   "contest": "abc484",
+   "name": "AtCoder Beginner Contest 484",
+   "place": 1475,
+   "before": 1290,
+   "rating": 1315
+  },
+  {
+   "time": 1795873200,
+   "contest": "abc486",
+   "name": "AtCoder Beginner Contest 486",
+   "place": 3586,
+   "before": 1315,
+   "rating": 1267
+  },
+  {
+   "time": 1796478000,
+   "contest": "abc487",
+   "name": "AtCoder Beginner Contest 487",
+   "place": 662,
+   "before": 1267,
+   "rating": 1343
+  },
+  {
+   "time": 1798292400,
+   "contest": "abc490",
+   "name": "AtCoder Goods Programming Contest (AtCoder Beginner Contest 490)",
+   "place": 2610,
+   "before": 1343,
+   "rating": 1317
+  }
+ ]
+}
