@@ -38,14 +38,20 @@
 
   const res = await fetch('/assets/activity.json', { cache: 'no-cache' });
   if (!res.ok) return;
-  const sites = Object.entries(await res.json());
+  const auto = await res.json();
+  const manual = {{ site.data.activity_manual | jsonify }} || {};
 
   // days: 日期 -> { OJ: 當天解的題數 }
   const days = {};
-  sites.forEach(([site, solved]) => Object.values(solved).forEach((date) => {
+  const sites = [];
+  function count(site, date, n) {
+    if (!sites.includes(site)) sites.push(site);
     const day = days[date] = days[date] || {};
-    day[site] = (day[site] || 0) + 1;
-  }));
+    day[site] = (day[site] || 0) + n;
+  }
+  Object.entries(auto).forEach(([site, solved]) => Object.values(solved).forEach((date) => count(site, date, 1)));
+  Object.entries(manual).forEach(([site, list]) =>
+    Object.entries(list || {}).forEach(([date, n]) => count(site, date, Number(n) || 0)));
   const sum = (day) => Object.values(day || {}).reduce((a, b) => a + b, 0);
   const levelOf = (n) => n >= 6 ? 4 : n >= 4 ? 3 : n >= 2 ? 2 : n;
   const plural = (n) => n + (n === 1 ? ' problem' : ' problems');
@@ -85,7 +91,7 @@
       if (key === today) current = cell;
     }
     find('total').textContent = plural(sum(total)) + ' solved in ' + year;
-    find('sites').textContent = sites.map(([site]) => site + ' ' + (total[site] || 0)).join(' · ');
+    find('sites').textContent = sites.map((site) => site + ' ' + (total[site] || 0)).join(' · ');
     root.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.textContent === String(year)));
     const scroll = find('scroll');
     scroll.scrollLeft = current ? current.offsetLeft - scroll.offsetLeft - scroll.clientWidth + 40 : 0;

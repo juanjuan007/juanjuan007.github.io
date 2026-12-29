@@ -18,7 +18,7 @@ OUTPUT = ROOT / "assets" / "activity.json"
 TAIWAN = timezone(timedelta(hours=8))
 
 
-def fetch_json(url, **params):
+def fetch(url, **params):
     request = urllib.request.Request(
         url + "?" + urllib.parse.urlencode(params),
         headers={"Accept-Encoding": "gzip", "User-Agent": "activity-updater"},
@@ -28,7 +28,7 @@ def fetch_json(url, **params):
         if response.headers.get("Content-Encoding") == "gzip":
             body = gzip.decompress(body)
     time.sleep(1)
-    return json.loads(body)
+    return body.decode("utf-8")
 
 
 def first_accepted(submissions):
@@ -42,8 +42,8 @@ def first_accepted(submissions):
 def atcoder(user):
     accepted, start = [], 0
     while True:
-        page = fetch_json("https://kenkoooo.com/atcoder/atcoder-api/v3/user/submissions",
-                          user=user, from_second=start)
+        page = json.loads(fetch("https://kenkoooo.com/atcoder/atcoder-api/v3/user/submissions",
+                                user=user, from_second=start))
         accepted += [(s["problem_id"], s["epoch_second"]) for s in page if s["result"] == "AC"]
         if len(page) < 500:
             return first_accepted(accepted)
@@ -51,16 +51,39 @@ def atcoder(user):
 
 
 def codeforces(user):
-    rows = fetch_json("https://codeforces.com/api/user.status", handle=user)["result"]
+    rows = json.loads(fetch("https://codeforces.com/api/user.status", handle=user))["result"]
     return first_accepted(
         (f"{s['problem'].get('contestId', s['problem'].get('problemsetName', ''))}{s['problem']['index']}",
          s["creationTimeSeconds"])
         for s in rows if s.get("verdict") == "OK")
 
 
+def tioj_like(base):
+    """TIOJ 和 NTUCPC OJ 是同一套系統，從公開的提交列表讀取，由新到舊，時間已經是台灣時間。"""
+    def load(user):
+        solved = {}
+        for page in range(1, 1000):
+            html = fetch(base + "/submissions", filter_username=user, filter_status="AC", page=page)
+            table = re.search(r"<tbody.*?>(.*?)</tbody>", html, re.S)
+            if not table:
+                raise ValueError("找不到提交列表，網頁可能改版了")
+            rows = re.findall(r"<tr.*?</tr>", table[1], re.S)
+            if not rows:
+                return solved
+            for row in rows:
+                if f'href="/users/{user}"' not in row:
+                    raise ValueError("列表裡有別人的提交")
+                problem = re.search(r'href="/problems/(\d+)"', row)[1]
+                solved[problem] = re.search(r"<td>\s*(\d{4}-\d\d-\d\d) ", row)[1]
+        raise ValueError("提交列表的頁數異常")
+    return load
+
+
 SOURCES = {
     "atcoder": ("AtCoder", atcoder),
     "codeforces": ("Codeforces", codeforces),
+    "tioj": ("TIOJ", tioj_like("https://tioj.ck.tp.edu.tw")),
+    "ntucpc": ("NTUCPC OJ", tioj_like("https://oj.ntucpc.org")),
 }
 
 
