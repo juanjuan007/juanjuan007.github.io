@@ -1,0 +1,5 @@
+# About Me 最下方解題格子圖的帳號設定，每天由 update_activity.py 讀取
+# 沒有填帳號的 OJ 不會統計
+
+atcoder: juanjuan007
+codeforces:
