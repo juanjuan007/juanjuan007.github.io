@@ -95,10 +95,20 @@
     return contest.problems.filter((p) => columns.includes(columnOf(p.index))).map((p) => p.id);
   }
 
+  // 其他比賽用「Atcoder-比賽 ID-題號」，例如「Atcoder-DP-A.md」「Atcoder-aalc001-A.md」
+  function problemsInFile(file) {
+    const [, id = '', index = ''] = file.replace(/\.\w+$/, '').toLowerCase().split('-').map((part) => part.trim());
+    const contest = contests.get(id);
+    if (!contest) return [];
+    return contest.problems.filter((p) => p.index.toLowerCase() === index).map((p) => p.id);
+  }
+
   function buildNotes() {
     config.notes.forEach((note) => {
       const linked = note.links.map((text) => text.match(/^\w*/)[0]);
-      const ids = [problemsInName(note.file), problemsInName(note.title), linked].find((list) => list.length) || [];
+      const ids = [
+        problemsInName(note.file), problemsInFile(note.file), problemsInName(note.title), linked
+      ].find((list) => list.length) || [];
       ids.forEach((id) => notes.set(id, note.url));
     });
   }
@@ -164,7 +174,7 @@
     const circle = element('span', 'circle circle-' + colorOf(difficulty));
     const filled = difficulty >= 3200 ? 100 : (difficulty % 400) / 4;
     circle.style.setProperty('--filled', filled + '%');
-    circle.title = '難度 ' + difficulty;
+    circle.title = 'Difficulty ' + difficulty;
     circle.setAttribute('role', 'img');
     circle.setAttribute('aria-label', circle.title);
     return circle;
@@ -177,7 +187,7 @@
     block.appendChild(link(ATCODER + p.contest + '/tasks/' + p.id,
       (withIndex ? p.index + '. ' : '') + p.name,
       'diff-' + (difficulty === null ? 'none' : colorOf(difficulty))));
-    if (notes.has(p.id)) block.appendChild(link(notes.get(p.id), '(題解)', 'editorial'));
+    if (notes.has(p.id)) block.appendChild(link(notes.get(p.id), '(Editorial)', 'editorial'));
     return block;
   }
 
@@ -204,8 +214,7 @@
       const tr = body.appendChild(element('tr'));
       const th = tr.appendChild(element('th'));
       th.scope = 'row';
-      const name = th.appendChild(link(ATCODER + c.id, c.id.toUpperCase(), 'contest'));
-      name.title = c.title;
+      th.appendChild(link(ATCODER + c.id, c.id.toUpperCase(), 'contest'));
       if (c.problems.every((p) => isSolved(p.id))) th.className = 'ac';
       columns.forEach((col) => {
         const list = c.problems.filter((p) => columnOf(p.index) === col);
@@ -221,11 +230,8 @@
     problemsOf(tab.items).forEach((p) => {
       const tr = body.appendChild(element('tr'));
       tr.appendChild(mark(element('td'), [p])).appendChild(problemBlock(p, true));
-      const contest = contests.get(p.contest);
-      tr.appendChild(element('td')).appendChild(
-        link(ATCODER + p.contest, contest ? contest.title : p.contest, 'contest'));
     });
-    return [headerRow(['題目', '比賽']), body];
+    return [headerRow(['Problem']), body];
   }
 
   function renderTable() {
@@ -259,11 +265,11 @@
   // 由 .github/workflows/atcoder-contest-issue.yml 更新 _data/atcoder_contests.json
   function openIssue(action, contest) {
     const request = { action: action, title: contest.title, items: contest.items };
-    const title = '[AtCoder] ' + (action === 'add' ? '加入 ' : '移除 ') + contest.title;
-    const body = '直接按 Submit new issue 就好，更新完成後會自動關閉。\n\n```json\n' + JSON.stringify(request) + '\n```';
+    const title = '[AtCoder] ' + (action === 'add' ? 'Add ' : 'Remove ') + contest.title;
+    const body = 'Just press "Submit new issue". This issue closes itself once the site is updated.\n\n```json\n' + JSON.stringify(request) + '\n```';
     window.open('https://github.com/' + config.repo + '/issues/new?title=' + encodeURIComponent(title) +
       '&body=' + encodeURIComponent(body), '_blank', 'noopener');
-    $('message').textContent = '請在打開的 GitHub 頁面按 Submit new issue，約一兩分鐘後所有裝置都會更新。';
+    $('message').textContent = 'Press "Submit new issue" on the GitHub page that opened. All devices update in a minute or two.';
   }
 
   function buildTabs() {
@@ -291,7 +297,7 @@
     const unknown = items.filter((id) => !contests.has(id) && !problems.has(id));
     if (!title || !items.length || unknown.length) {
       $('message').textContent = unknown.length
-        ? '找不到：' + unknown.join('、') : '請填名稱和至少一個比賽或題目';
+        ? 'Not found: ' + unknown.join(', ') : 'Enter a name and at least one contest or problem.';
       return;
     }
     const contest = { title: title, items: items };
@@ -318,7 +324,7 @@
     const saved = pendingContests();
     saved.splice(tab.local, 1);
     writeStorage(CUSTOM_KEY, saved);
-    $('message').textContent = '已移除 ' + tab.title;
+    $('message').textContent = 'Removed ' + tab.title;
     buildTabs();
     current = 'ABC';
     renderTable();
@@ -346,7 +352,7 @@
     const x = (time) => LEFT + (time - first) / (last - first) * (W - LEFT - RIGHT);
     const y = (rating) => H - BOTTOM - (rating - low) / (high - low) * (H - TOP - BOTTOM);
 
-    const chart = svg('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'rating-graph', role: 'group', 'aria-label': 'Rating 走勢圖' });
+    const chart = svg('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'rating-graph', role: 'group', 'aria-label': 'Rating graph' });
     COLORS.forEach((color, i) => {
       const from = Math.max(low, i * 400);
       const to = i === COLORS.length - 1 ? high : Math.min(high, (i + 1) * 400);
@@ -377,7 +383,7 @@
       const text = element('div');
       text.append(
         link(ATCODER + r.contest, r.name, 'contest'),
-        element('span', '', dateOf(r.time) + '　第 ' + r.place + ' 名　' + (change >= 0 ? '+' : '') + change));
+        element('span', '', dateOf(r.time) + ' · Rank ' + r.place + ' · ' + (change >= 0 ? '+' : '') + change));
       detail.replaceChildren(element('strong', 'diff-' + colorOf(r.rating), String(r.rating)), text);
       points.forEach((point, j) => point.classList.toggle('selected', i === j));
     }
@@ -418,14 +424,14 @@
 
     const rows = [];
     if (rating !== null) {
-      if (profile.rank) rows.push(['Rank', profile.rank + (profile.top ? '（Top ' + profile.top + '）' : '')]);
+      if (profile.rank) rows.push(['Rank', profile.rank + (profile.top ? ' (Top ' + profile.top + ')' : '')]);
       rows.push(
         ['Rating', ratingText(rating)],
         ['Highest Rating', ratingText(Math.max(...results.map((r) => r.rating)))],
         ['Rated Matches', String(results.length)],
         ['Last Rated Match', dateOf(results[results.length - 1].time)]);
     }
-    rows.push(['Accepted', solved.length + ' 題']);
+    rows.push(['Accepted', String(solved.length)]);
 
     const status = element('div', 'contest-status');
     status.appendChild(profileTable(rows));
@@ -466,11 +472,11 @@
       buildNotes();
     } catch (err) {
       console.error(err);
-      $('status').textContent = '題目資料載入失敗，請稍後重新整理，或直接到 AtCoder Problems 查看。';
+      $('status').textContent = 'Failed to load the problem data. Please refresh later.';
       return;
     }
 
-    $('status').textContent = historyFailed ? 'AC 紀錄更新失敗，目前顯示的可能不是最新的，請稍後重新整理。' : '';
+    $('status').textContent = historyFailed ? 'Failed to update the AC records, so they may be out of date. Please refresh later.' : '';
     buildTabs();
     $('add-form').addEventListener('submit', addContest);
     $('sync').addEventListener('click', syncContest);
