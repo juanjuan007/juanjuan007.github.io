@@ -40,6 +40,49 @@ layout: default
   {% assign unique_tags = all_tags | uniq | sort %}
 
   {% comment %}
+  題解已經連在 AtCoder 題目列表上的筆記不重複列出。
+  依檔名判斷：Atcoder-ABC-222F.md，或 Atcoder-比賽 ID-題號.md（該比賽要在自訂 contest 裡）
+  {% endcomment %}
+
+  {% assign listed_notes = "" | split: "," %}
+
+  {% if source == "problems" %}
+
+      {% assign custom_contests = "" | split: "," %}
+      {% for contest in site.data.atcoder_contests %}
+          {% assign custom_contests = custom_contests | concat: contest.items %}
+      {% endfor %}
+
+      {% for note in notes %}
+
+          {% assign parts = note.path | split: "/" | last | replace: ".md", "" | downcase | split: "-" %}
+          {% if parts[0] != "atcoder" or parts.size < 3 %}
+              {% continue %}
+          {% endif %}
+
+          {% if parts[1] == "abc" or parts[1] == "arc" or parts[1] == "agc" %}
+              {% assign contest_id = parts[2] | slice: 0, 3 | prepend: parts[1] %}
+              {% assign problem_index = parts[2] | slice: 3, 1 | default: parts[3] | slice: 0, 1 %}
+              {% if parts[2] contains "ex" or parts[3] == "ex" %}
+                  {% assign problem_index = "h" %}
+              {% endif %}
+          {% else %}
+              {% assign contest_id = parts[1] %}
+              {% assign problem_index = parts[2] %}
+              {% unless custom_contests contains contest_id %}
+                  {% continue %}
+              {% endunless %}
+          {% endif %}
+
+          {% if site.data.atcoder_index[contest_id] contains problem_index %}
+              {% assign listed_notes = listed_notes | push: note.url %}
+          {% endif %}
+
+      {% endfor %}
+
+  {% endif %}
+
+  {% comment %}
   Render tags
   大小寫不同的標籤（Atcoder、ATCODER）視為同一組
   {% endcomment %}
@@ -56,13 +99,7 @@ layout: default
 
       {% if tag != "list" and tag != "-1" %}
 
-      <div class="tag-group-wrapper">
-
-          <h2 class="tag-category-title">
-              {{ tag }}
-          </h2>
-
-          <ul class="clean-note-list">
+      {% capture group_items %}
 
               {% assign tag_link = page.tag_links[tag_key] %}
               {% if tag_link %}
@@ -75,7 +112,7 @@ layout: default
 
               {% for item in notes %}
 
-                  {% if item.tags contains "-1" %}
+                  {% if item.tags contains "-1" or listed_notes contains item.url %}
                       {% continue %}
                   {% endif %}
 
@@ -92,9 +129,24 @@ layout: default
 
               {% endfor %}
 
+      {% endcapture %}
+
+      {% assign group_text = group_items | strip %}
+      {% if group_text != "" %}
+
+      <div class="tag-group-wrapper">
+
+          <h2 class="tag-category-title">
+              {{ tag }}
+          </h2>
+
+          <ul class="clean-note-list">
+              {{ group_items }}
           </ul>
 
       </div>
+
+      {% endif %}
 
       {% endif %}
 
