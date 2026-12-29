@@ -2,6 +2,7 @@
 layout: default
 title: AtCoder Problems
 permalink: /problem-solving/atcoder/
+lang: en
 ---
 
 <link rel="stylesheet" href="/assets/atcoder.css">
@@ -11,32 +12,32 @@ permalink: /problem-solving/atcoder/
 
   <h1>{{ page.title }}</h1>
   <nav class="views">
-    <a href="#table" id="nav-table">題目列表</a>
-    <a href="#me" id="nav-me">個人介面</a>
+    <a href="#table" id="nav-table">Problems</a>
+    <a href="#me" id="nav-me">Profile</a>
   </nav>
   <hr>
 
-  <p class="status" id="status" role="status">載入中…</p>
+  <p class="status" id="status" role="status">Loading…</p>
 
   <section id="view-table" hidden>
-    <div class="contest-tabs" id="tabs" role="group" aria-label="比賽"></div>
+    <div class="contest-tabs" id="tabs" role="group" aria-label="Contests"></div>
 
     <details class="add-contest">
-      <summary>＋ 加入 contest</summary>
+      <summary>+ Add contest</summary>
       <form id="add-form">
-        <label for="add-title">名稱</label>
-        <input id="add-title" required maxlength="40" placeholder="例如 Typical 90">
-        <label for="add-items">比賽或題目的網址 / ID，一行一個</label>
+        <label for="add-title">Name</label>
+        <input id="add-title" required maxlength="40" placeholder="e.g. Typical 90">
+        <label for="add-items">Contest or problem URLs / IDs, one per line</label>
         <textarea id="add-items" required rows="4" placeholder="https://atcoder.jp/contests/typical90&#10;abc185_f"></textarea>
-        <button type="submit">加入</button>
-        <p class="note">按下後會打開 GitHub，再按 Submit new issue，約一兩分鐘後所有裝置都看得到。</p>
+        <button type="submit">Add</button>
+        <p class="note">This opens GitHub. Press "Submit new issue" there, and the contest appears on all devices in a minute or two.</p>
       </form>
     </details>
     <p class="note" id="message" role="status"></p>
 
     <div class="contest-actions">
-      <button type="button" id="sync" hidden>同步到所有裝置</button>
-      <button type="button" id="remove" hidden>移除這個 contest</button>
+      <button type="button" id="sync" hidden>Sync to all devices</button>
+      <button type="button" id="remove" hidden>Remove this contest</button>
     </div>
     <div class="table-scroll"><table id="table"></table></div>
   </section>
@@ -46,7 +47,7 @@ permalink: /problem-solving/atcoder/
 
 {% comment %}
 檔名是 Atcoder- 開頭，或有 Atcoder tag 的筆記會成為「題解」。
-題目由檔名決定，例如 Atcoder-ABC-222F.md；看不出來時依序改用標題、內文的 AtCoder 題目連結。
+題目由檔名決定，例如 Atcoder-ABC-222F.md、Atcoder-DP-A.md（Atcoder-比賽 ID-題號）；看不出來時依序改用標題、內文的 AtCoder 題目連結。
 {% endcomment %}
 <script>
 window.ATCODER_CONFIG = {

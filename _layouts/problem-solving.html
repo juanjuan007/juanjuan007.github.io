@@ -8,8 +8,6 @@ layout: default
   <h1>{{ page.title }}</h1>
   <hr>
 
-  {{ content }}
-
   {% assign source = page.source | default: "problems" %}
   {% assign notes = site[source] %}
 
@@ -65,6 +63,15 @@ layout: default
           </h2>
 
           <ul class="clean-note-list">
+
+              {% assign tag_link = page.tag_links[tag_key] %}
+              {% if tag_link %}
+                  <li class="post-item">
+                      <a class="post-link" href="{{ tag_link.url }}">
+                          {{ tag_link.title }}
+                      </a>
+                  </li>
+              {% endif %}
 
               {% for item in notes %}
 

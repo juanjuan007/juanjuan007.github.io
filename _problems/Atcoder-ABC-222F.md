@@ -1,12 +1,12 @@
 ---
 layout: post
-title: "222F-Expensive Expense"
+title: "ABC-222F-Expensive Expense"
 tags: ["Atcoder"]
 ---
 
 > 20260722
 
-[Atcoder 222F](https://atcoder.jp/contests/abc222/tasks/abc222_f)
+[Atcoder ABC 222F](https://atcoder.jp/contests/abc222/tasks/abc222_f)
 
 <br>
 

@@ -32,7 +32,7 @@ jobs:
             git reset --hard origin/main
             if ! python3 .github/scripts/apply_contest_issue.py 2> error.txt; then
               cat error.txt
-              gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body "沒有更新：$(tail -n 1 error.txt)"
+              gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body "Not updated: $(tail -n 1 error.txt)"
               exit 1
             fi
             git add _data/atcoder_contests.json
