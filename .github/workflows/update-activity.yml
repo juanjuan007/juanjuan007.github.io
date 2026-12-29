@@ -25,6 +25,9 @@ jobs:
         with:
           ref: main
       - run: python3 .github/scripts/update_activity.py
+        env:
+          CSES_USERNAME: ${{ secrets.CSES_USERNAME }}
+          CSES_PASSWORD: ${{ secrets.CSES_PASSWORD }}
       - name: Commit and publish if changed
         env:
           GH_TOKEN: ${{ github.token }}

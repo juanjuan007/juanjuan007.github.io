@@ -4,18 +4,22 @@
 某個 OJ 抓取失敗時保留它原本的資料，不影響其他 OJ。
 """
 import gzip
+import http.cookiejar
 import json
+import os
 import re
 import time
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG = ROOT / "_data" / "activity.yml"
 OUTPUT = ROOT / "assets" / "activity.json"
 TAIWAN = timezone(timedelta(hours=8))
+CSES_TIME = ZoneInfo("Europe/Helsinki")
 
 
 def fetch(url, **params):
@@ -39,7 +43,7 @@ def first_accepted(submissions):
     return {p: datetime.fromtimestamp(s, TAIWAN).strftime("%Y-%m-%d") for p, s in first.items()}
 
 
-def atcoder(user):
+def atcoder(user, old):
     accepted, start = [], 0
     while True:
         page = json.loads(fetch("https://kenkoooo.com/atcoder/atcoder-api/v3/user/submissions",
@@ -50,7 +54,7 @@ def atcoder(user):
         start = max(s["epoch_second"] for s in page) + 1
 
 
-def codeforces(user):
+def codeforces(user, old):
     rows = json.loads(fetch("https://codeforces.com/api/user.status", handle=user))["result"]
     return first_accepted(
         (f"{s['problem'].get('contestId', s['problem'].get('problemsetName', ''))}{s['problem']['index']}",
@@ -60,7 +64,7 @@ def codeforces(user):
 
 def tioj_like(base):
     """TIOJ 和 NTUCPC OJ 是同一套系統，從公開的提交列表讀取，由新到舊，時間已經是台灣時間。"""
-    def load(user):
+    def load(user, old):
         solved = {}
         for page in range(1, 1000):
             html = fetch(base + "/submissions", filter_username=user, filter_status="AC", page=page)
@@ -79,9 +83,54 @@ def tioj_like(base):
     return load
 
 
+def cses(user, old):
+    """登入後逐題讀提交紀錄；已經有日期的題目不再重抓。帳密來自 GitHub Secrets，不可印出來。"""
+    name, password = os.environ.get("CSES_USERNAME"), os.environ.get("CSES_PASSWORD")
+    if not (name and password):
+        raise ValueError("沒有設定 CSES_USERNAME 和 CSES_PASSWORD")
+    opener = urllib.request.build_opener(
+        urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+    opener.addheaders = [("User-Agent", "activity-updater")]
+
+    def page(path, form=None):
+        body = urllib.parse.urlencode(form).encode() if form else None
+        with opener.open("https://cses.fi" + path, body, timeout=60) as response:
+            html = response.read().decode("utf-8")
+        time.sleep(0.5)
+        return html
+
+    token = re.search(r'name="csrf_token" value="(\w+)"', page("/login"))[1]
+    home = page("/login", {"csrf_token": token, "nick": name, "pass": password})
+    if f'href="/user/{user}"' not in home:
+        raise ValueError("登入失敗，或登入的不是設定的帳號")
+
+    solved = {}
+    for item in page("/problemset/list/").split('<li class="task">')[1:]:
+        if "task-score icon full" not in item:
+            continue
+        task = re.search(r"/problemset/task/(\d+)", item)[1]
+        if task in old:
+            solved[task] = old[task]
+            continue
+        path = f"/problemset/view/{task}/"
+        html = page(path)
+        # 提交很多次時會分頁，第一次 AC 可能在後面的頁
+        for number in range(2, max(map(int, re.findall(rf'href="{path}(\d+)"', html)), default=1) + 1):
+            html += page(f"{path}{number}")
+        rows = re.findall(r"<tr>.*?</tr>", html, re.S)
+        accepted = [re.search(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d", row)[0]
+                    for row in rows if "task-score icon full" in row]
+        if not accepted:
+            raise ValueError(f"題目 {task} 找不到 AC 紀錄")
+        first = datetime.fromisoformat(min(accepted)).replace(tzinfo=CSES_TIME)
+        solved[task] = first.astimezone(TAIWAN).strftime("%Y-%m-%d")
+    return solved
+
+
 SOURCES = {
     "atcoder": ("AtCoder", atcoder),
     "codeforces": ("Codeforces", codeforces),
+    "cses": ("CSES", cses),
     "tioj": ("TIOJ", tioj_like("https://tioj.ck.tp.edu.tw")),
     "ntucpc": ("NTUCPC OJ", tioj_like("https://oj.ntucpc.org")),
 }
@@ -95,7 +144,7 @@ def main():
         if key not in config:
             continue
         try:
-            solved = load(config[key])
+            solved = load(config[key], old.get(name, {}))
             if not solved and old.get(name):
                 raise ValueError("沒有任何 AC 紀錄")
         except Exception as error:
