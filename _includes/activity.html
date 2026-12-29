@@ -1,0 +1,110 @@
+<section class="activity" id="activity" hidden>
+  <div class="activity-head">
+    <span class="activity-total"></span>
+    <span class="activity-years"></span>
+  </div>
+  <div class="activity-scroll" tabindex="0" role="group" aria-label="Problems solved per day">
+    <div class="activity-grid"></div>
+  </div>
+  <div class="activity-foot">
+    <span class="activity-sites"></span>
+    <span class="activity-legend">Less <i></i><i data-level="1"></i><i data-level="2"></i><i data-level="3"></i><i data-level="4"></i> More</span>
+  </div>
+</section>
+
+<style>
+  .activity { margin-top: 48px; font-size: 0.8rem; color: #59636e; line-height: 1.4; }
+  .activity-head, .activity-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 16px; }
+  .activity-total { font-size: 1rem; color: #1a1a1a; }
+  .activity-years button { margin-left: 4px; padding: 3px 10px; border: 0; border-radius: 6px; background: none; color: #59636e; font: inherit; cursor: pointer; }
+  .activity-years button[aria-pressed="true"] { background: #eff2f5; color: #1a1a1a; font-weight: 600; }
+  .activity-scroll { overflow-x: auto; margin: 10px 0; padding-bottom: 6px; }
+  .activity-grid { display: grid; grid-template-rows: 16px repeat(7, 10px); grid-auto-columns: 10px; grid-template-columns: 28px; gap: 3px; width: max-content; }
+  .activity-grid span { font-size: 0.72rem; line-height: 10px; white-space: nowrap; }
+  .activity i { display: inline-block; box-sizing: border-box; width: 10px; height: 10px; border-radius: 2px; background: #eff2f5; border: 1px solid rgba(31, 35, 40, 0.06); }
+  .activity i[data-level="1"] { background: #aceebb; }
+  .activity i[data-level="2"] { background: #4ac26b; }
+  .activity i[data-level="3"] { background: #2da44e; }
+  .activity i[data-level="4"] { background: #116329; }
+  .activity-legend { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; }
+</style>
+
+<script>
+(async () => {
+  const root = document.getElementById('activity');
+  const find = (name) => root.querySelector('.activity-' + name);
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const DAY = 86400000;
+
+  const res = await fetch('/assets/activity.json', { cache: 'no-cache' });
+  if (!res.ok) return;
+  const auto = await res.json();
+  const manual = {{ site.data.activity_manual | jsonify }} || {};
+
+  // days: 日期 -> { OJ: 當天解的題數 }
+  const days = {};
+  const sites = [];
+  function count(site, date, n) {
+    if (!sites.includes(site)) sites.push(site);
+    const day = days[date] = days[date] || {};
+    day[site] = (day[site] || 0) + n;
+  }
+  Object.entries(auto).forEach(([site, solved]) => Object.values(solved).forEach((date) => count(site, date, 1)));
+  Object.entries(manual).forEach(([site, list]) =>
+    Object.entries(list || {}).forEach(([date, n]) => count(site, date, Number(n) || 0)));
+  const sum = (day) => Object.values(day || {}).reduce((a, b) => a + b, 0);
+  const levelOf = (n) => n >= 6 ? 4 : n >= 4 ? 3 : n >= 2 ? 2 : n;
+  const plural = (n) => n + (n === 1 ? ' problem' : ' problems');
+
+  const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
+  const thisYear = +today.slice(0, 4);
+  const firstYear = Math.min(thisYear, ...Object.keys(days).map((d) => +d.slice(0, 4)));
+
+  function add(tag, text, row, column) {
+    const el = document.createElement(tag);
+    el.textContent = text;
+    el.style.gridRow = row;
+    el.style.gridColumn = column;
+    find('grid').append(el);
+    return el;
+  }
+
+  function show(year) {
+    find('grid').textContent = '';
+    ['Mon', 'Wed', 'Fri'].forEach((name, i) => add('span', name, 3 + i * 2, 1));
+    const start = Date.UTC(year, 0, 1);
+    const offset = new Date(start).getUTCDay();
+    const total = {};
+    let current = null;
+    for (let t = start; t < Date.UTC(year + 1, 0, 1); t += DAY) {
+      const date = new Date(t);
+      const key = date.toISOString().slice(0, 10);
+      const index = (t - start) / DAY + offset;
+      const column = Math.floor(index / 7) + 2;
+      if (date.getUTCDate() === 1) add('span', MONTHS[date.getUTCMonth()], 1, column + ' / span 4');
+      const n = sum(days[key]);
+      const cell = add('i', '', index % 7 + 2, column);
+      if (n) cell.dataset.level = levelOf(n);
+      const detail = Object.entries(days[key] || {}).map(([site, count]) => site + ' ' + count);
+      cell.title = plural(n) + ' on ' + key + (n ? ' (' + detail.join(', ') + ')' : '');
+      Object.entries(days[key] || {}).forEach(([site, count]) => { total[site] = (total[site] || 0) + count; });
+      if (key === today) current = cell;
+    }
+    find('total').textContent = plural(sum(total)) + ' solved in ' + year;
+    find('sites').textContent = sites.map((site) => site + ' ' + (total[site] || 0)).join(' · ');
+    root.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.textContent === String(year)));
+    const scroll = find('scroll');
+    scroll.scrollLeft = current ? current.offsetLeft - scroll.offsetLeft - scroll.clientWidth + 40 : 0;
+  }
+
+  for (let year = thisYear; year >= firstYear; year--) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = year;
+    button.onclick = () => show(year);
+    find('years').append(button);
+  }
+  root.hidden = false;
+  show(thisYear);
+})();
+</script>
