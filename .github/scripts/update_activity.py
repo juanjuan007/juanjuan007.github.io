@@ -9,6 +9,7 @@ import json
 import os
 import re
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -62,24 +63,42 @@ def codeforces(user, old):
         for s in rows if s.get("verdict") == "OK")
 
 
-def tioj_like(base):
-    """TIOJ 和 NTUCPC OJ 是同一套系統，從公開的提交列表讀取，由新到舊，時間已經是台灣時間。"""
-    def load(user, old):
-        solved = {}
+def tioj_like(base, contests=False):
+    """TIOJ、NTUCPC OJ 和 Sprout OJ 是同一套系統，從公開的提交列表讀取，時間已經是台灣時間。
+
+    比賽中的提交不在一般列表裡，contests=True 時另外讀每場比賽的提交列表。
+    """
+    def submissions(path, user, solved):
         for page in range(1, 1000):
-            html = fetch(base + "/submissions", filter_username=user, filter_status="AC", page=page)
+            html = fetch(base + path, filter_username=user, filter_status="AC", page=page)
             table = re.search(r"<tbody.*?>(.*?)</tbody>", html, re.S)
             if not table:
-                raise ValueError("找不到提交列表，網頁可能改版了")
+                raise ValueError(f"{path} 找不到提交列表")
             rows = re.findall(r"<tr.*?</tr>", table[1], re.S)
-            if not rows:
-                return solved
             for row in rows:
                 if f'href="/users/{user}"' not in row:
                     raise ValueError("列表裡有別人的提交")
-                problem = re.search(r'href="/problems/(\d+)"', row)[1]
-                solved[problem] = re.search(r"<td>\s*(\d{4}-\d\d-\d\d) ", row)[1]
+                problem = re.search(r'href="[^"]*/problems/(\d+)"', row)[1]
+                date = re.search(r"<td>\s*(\d{4}-\d\d-\d\d) ", row)[1]
+                solved[problem] = min(date, solved.get(problem, date))
+            if f"page={page + 1}" not in html:
+                return
         raise ValueError("提交列表的頁數異常")
+
+    def load(user, old):
+        solved = dict(old)
+        submissions("/submissions", user, solved)
+        # 第一次讀所有比賽，之後只看最新一頁的比賽
+        for page in range(1, 1000 if contests and not old else 2 if contests else 1):
+            html = fetch(base + "/contests", page=page)
+            for contest in sorted(set(re.findall(r'href="/contests/(\d+)"', html)), key=int):
+                try:
+                    submissions(f"/contests/{contest}/submissions", user, solved)
+                except (ValueError, urllib.error.HTTPError) as error:  # 沒有公開的比賽
+                    print(f"略過比賽 {contest}：{error}")
+            if f"page={page + 1}" not in html:
+                break
+        return solved
     return load
 
 
@@ -132,7 +151,8 @@ SOURCES = {
     "codeforces": ("Codeforces", codeforces),
     "cses": ("CSES", cses),
     "tioj": ("TIOJ", tioj_like("https://tioj.ck.tp.edu.tw")),
-    "ntucpc": ("NTUCPC OJ", tioj_like("https://oj.ntucpc.org")),
+    "ntucpc": ("NCOJ", tioj_like("https://oj.ntucpc.org", contests=True)),
+    "sprout": ("SPOJ", tioj_like("https://tioj.sprout.tw", contests=True)),
 }
 
 
